@@ -770,9 +770,7 @@ class PurchaseOrderLineItemSerializer(
         return math.floor(obj.quantity / obj.part.part.packaging)
 
     def get_bottle_quantity(self, obj):
-        if not obj.part or not obj.part.part or getattr(obj.part.part, 'packaging', 1) <= 1:
-            return obj.quantity
-        return float(obj.quantity) % float(obj.part.part.packaging)
+        return obj.quantity
 
     def validate(self, data):
         """Custom validation for the serializer.
@@ -1384,9 +1382,7 @@ class SalesOrderLineItemSerializer(
         return math.floor(obj.quantity / obj.part.packaging)
 
     def get_bottle_quantity(self, obj):
-        if not obj.part or getattr(obj.part, 'packaging', 1) <= 1:
-            return obj.quantity
-        return float(obj.quantity) % float(obj.part.packaging)
+        return obj.quantity
 
 
 @register_importer()

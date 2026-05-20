@@ -96,14 +96,15 @@ function stockItemTableColumns({
       render: (record: any) => {
         const qty = record.quantity ?? 0;
         const packaging = record.part_detail?.packaging;
+        const units = record.part_detail?.units || 'units';
         if (packaging && packaging > 0) {
           const cases = Math.floor(qty / packaging);
           const bottles = qty % packaging;
           const casePart = `${cases} Cases`;
-          const bottlePart = bottles > 0 ? `, ${bottles} Bottles` : '';
-          return `${qty} Bottles (${casePart}${bottlePart})`;
+          const bottlePart = bottles > 0 ? `, ${bottles} ${units}` : '';
+          return bottles > 0 ? `${casePart}${bottlePart}` : casePart;
         }
-        return `${qty} Bottles`;
+        return `${qty} ${units}`;
       }
     },
     StatusColumn({ model: ModelType.stockitem }),

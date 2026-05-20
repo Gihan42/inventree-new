@@ -2,13 +2,16 @@ import { t } from '@lingui/core/macro';
 import {
   ActionIcon,
   Alert,
+  Badge,
   Container,
   Flex,
   FocusTrap,
   Group,
   HoverCard,
   Modal,
+  Stack,
   Table,
+  Text,
   TextInput
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
@@ -81,6 +84,7 @@ export function usePurchaseOrderLineItemFields({
   const [autoPricing, setAutoPricing] = useState(false);
 
   const [quantity, setQuantity] = useState<number>(1);
+  const [quantityClamped, setQuantityClamped] = useState<boolean>(false);
 
   // Internal part information
   const [part, setPart] = useState<any>({});
@@ -88,6 +92,25 @@ export function usePurchaseOrderLineItemFields({
   const [suggestedPurchasePrice, setSuggestedPurchasePrice] = useState<
     string | undefined
   >(undefined);
+
+  // Max stock enforcement
+  const packaging = part?.packaging || 1;
+  const currentStock = part?.total_in_stock ?? 0;
+  const maxStock = part?.maximum_stock ?? 0;
+  const maxAllowedToOrder = maxStock > 0 ? Math.max(0, maxStock - currentStock) : Infinity;
+  const isAlreadyOverMax = maxStock > 0 && currentStock >= maxStock;
+  const suggestedOrderCases = maxAllowedToOrder !== Infinity && packaging > 1 ? Math.floor(maxAllowedToOrder / packaging) : null;
+  const suggestedOrderBottles = maxAllowedToOrder !== Infinity && packaging > 1 ? maxAllowedToOrder % packaging : null;
+
+  // Clamp an input quantity to the remaining capacity
+  const clampToMax = (qty: number): number => {
+    if (maxStock > 0 && qty > maxAllowedToOrder) {
+      setQuantityClamped(true);
+      return maxAllowedToOrder === Infinity ? qty : maxAllowedToOrder;
+    }
+    setQuantityClamped(false);
+    return qty;
+  };
 
   // Update suggested purchase price when part, quantity, or price breaks change
   useEffect(() => {
@@ -136,6 +159,7 @@ export function usePurchaseOrderLineItemFields({
         onValueChange: (value, record) => {
           setPriceBreaks(record?.price_breaks ?? []);
           setPart(record?.part_detail ?? {});
+          setQuantityClamped(false);
         },
         adjustFilters: (adjust: ApiFormAdjustFilterType) => {
           return {
@@ -171,31 +195,46 @@ export function usePurchaseOrderLineItemFields({
         exclude: true,
         field_type: 'string',
         label: t`Cases & Bottles`,
-        description: t`Enter whole cases (e.g. 4) or Cases.Bottles (e.g. 4.5 = 4 cases, 5 bottles)`,
+        description: isAlreadyOverMax
+          ? t`Stock already at/over maximum — cannot order more`
+          : maxStock > 0 && maxAllowedToOrder !== Infinity
+            ? packaging > 1
+              ? t`Max you can order: ${suggestedOrderCases ?? 0} case(s) + ${suggestedOrderBottles ?? 0} bottle(s) = ${maxAllowedToOrder} bottles (stock: ${currentStock}/${maxStock})`
+              : t`Max you can order: ${maxAllowedToOrder} units (stock: ${currentStock}/${maxStock})`
+            : t`Enter whole cases (e.g. 4) or Cases.Bottles (e.g. 4.5 = 4 cases, 5 bottles)`,
+        disabled: isAlreadyOverMax,
         onValueChange: (value) => {
           const valStr = (value ?? '').toString().trim();
           if (!valStr) return;
 
-          const packaging = part?.packaging || 1;
+          const pkg = part?.packaging || 1;
           let total = 0;
 
           if (valStr.includes('.')) {
             const [casePart, bottlePart] = valStr.split('.');
             const cases = parseInt(casePart) || 0;
             const bottles = parseInt(bottlePart) || 0;
-            total = cases * packaging + bottles;
+            total = cases * pkg + bottles;
           } else {
             const cases = parseInt(valStr) || 0;
-            total = cases * packaging;
+            total = cases * pkg;
           }
 
-          setQuantity(total);
+          const clamped = clampToMax(total);
+          setQuantity(clamped);
         }
       },
       quantity: {
         value: quantity,
+        disabled: isAlreadyOverMax,
+        description: isAlreadyOverMax
+          ? t`Stock already at/over maximum (${currentStock}/${maxStock}). Cannot order more.`
+          : maxStock > 0 && maxAllowedToOrder !== Infinity
+            ? t`You can order at most ${maxAllowedToOrder} more units`
+            : undefined,
         onValueChange: (value) => {
-          setQuantity(Number(value));
+          const clamped = clampToMax(Number(value));
+          setQuantity(clamped);
         }
       },
       purchase_price: {
@@ -259,7 +298,13 @@ export function usePurchaseOrderLineItemFields({
     autoPricing,
     purchasePrice,
     suggestedPurchasePrice,
-    quantity
+    quantity,
+    isAlreadyOverMax,
+    maxAllowedToOrder,
+    suggestedOrderCases,
+    suggestedOrderBottles,
+    currentStock,
+    maxStock
   ]);
 
   return fields;

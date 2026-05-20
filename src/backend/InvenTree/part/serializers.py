@@ -317,6 +317,7 @@ class PartBriefSerializer(
             'assembly',
             'component',
             'minimum_stock',
+            'maximum_stock',
             'is_template',
             'purchaseable',
             'salable',
@@ -327,6 +328,7 @@ class PartBriefSerializer(
             'packaging',
             'pricing_min',
             'pricing_max',
+            'total_in_stock',
         ]
         read_only_fields = ['barcode_hash']
 
@@ -372,6 +374,12 @@ class PartBriefSerializer(
         default_include=True,
         filter_name='pricing',
     )
+
+    total_in_stock = serializers.SerializerMethodField()
+
+    def get_total_in_stock(self, part) -> float:
+        """Return the total stock count for this part."""
+        return float(part.total_stock)
 
 
 class DuplicatePartSerializer(serializers.Serializer):

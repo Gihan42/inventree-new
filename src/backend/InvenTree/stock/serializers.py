@@ -676,9 +676,7 @@ class StockItemSerializer(
         return math.floor(obj.quantity / obj.part.packaging)
 
     def get_bottle_quantity(self, obj):
-        if not obj.part or getattr(obj.part, 'packaging', 1) <= 1:
-            return obj.quantity
-        return float(obj.quantity) % float(obj.part.packaging)
+        return obj.quantity
 
     purchase_price = InvenTree.serializers.InvenTreeMoneySerializer(
         label=_('Purchase Price'),
@@ -1758,6 +1756,24 @@ class StockCountSerializer(StockAdjustmentSerializer):
 
 class StockAddSerializer(StockAdjustmentSerializer):
     """Serializer for adding stock to stock item(s)."""
+
+    def validate(self, data):
+        data = super().validate(data)
+        for item in data.get('items', []):
+            stock_item = item['pk']
+            quantity = item['quantity']
+
+            if quantity is not None and quantity > 0:
+                if stock_item.part and stock_item.part.maximum_stock > 0:
+                    current_qty = stock_item.quantity
+                    if current_qty + quantity > stock_item.part.maximum_stock:
+                        max_allowed = max(0, stock_item.part.maximum_stock - current_qty)
+                        raise ValidationError({
+                            'items': _(
+                                f"Quantity exceeds maximum stock limit of {float(stock_item.part.maximum_stock):g} (maximum allowed addition is {float(max_allowed):g})"
+                            )
+                        })
+        return data
 
     def save(self):
         """Add stock."""

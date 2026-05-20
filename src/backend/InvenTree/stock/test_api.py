@@ -2113,6 +2113,40 @@ class StocktakeTest(StockAPITestCase):
             self.assertEqual(response.data['items'][0]['pk'], 1234)
             self.assertEqual(response.data['items'][0]['quantity'], target[endpoint])
 
+    def test_maximum_stock_restock_limit(self):
+        """Test that restocking (adding stock) is clamped/restricted by maximum_stock limit."""
+        # Find a stock item to test with
+        stock_item = StockItem.objects.get(pk=1234)
+        part = stock_item.part
+
+        # Set a maximum stock limit on the part
+        part.maximum_stock = 100
+        part.save()
+
+        # Set current quantity of the stock item to 90
+        stock_item.quantity = 90
+        stock_item.save()
+
+        url = reverse('api-stock-add')
+
+        # 1. Attempting to add stock such that current + quantity > maximum_stock should fail
+        # 90 + 15 = 105 > 100
+        data = {'items': [{'pk': 1234, 'quantity': 15}]}
+        response = self.post(url, data, expected_code=400)
+        self.assertIn(
+            'Quantity exceeds maximum stock limit of 100 (maximum allowed addition is 10)',
+            str(response.data['items']),
+        )
+
+        # 2. Attempting to add stock within the limit should succeed
+        # 90 + 10 = 100
+        data = {'items': [{'pk': 1234, 'quantity': 10}]}
+        response = self.post(url, data, expected_code=201)
+
+        # Verify the stock item quantity has increased to 100
+        stock_item.refresh_from_db()
+        self.assertEqual(stock_item.quantity, 100)
+
     def test_transfer(self):
         """Test stock transfers."""
         stock_item = StockItem.objects.get(pk=1234)
