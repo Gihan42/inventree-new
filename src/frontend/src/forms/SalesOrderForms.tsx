@@ -747,8 +747,14 @@ export function useSalesOrderAllocationReturnQtyFields({
     return {
       return_qty: {
         field_type: 'integer',
-        label: t`Returned Quantity`,
-        description: t`Specify the quantity returned by the shop`,
+        label: t`Return Quantity`,
+        description: t`Specify the expected/reported quantity to be returned`,
+        required: true
+      },
+      actual_returned_qty: {
+        field_type: 'integer',
+        label: t`Actual Returned Quantity`,
+        description: t`Specify the actual quantity physically returned and verified`,
         required: true
       },
       return_order: {

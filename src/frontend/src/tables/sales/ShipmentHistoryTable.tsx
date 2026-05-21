@@ -14,7 +14,7 @@ import { getDetailUrl } from '@lib/functions/Navigation';
 import { useSalesOrderAllocationReturnQtyFields } from '../../forms/SalesOrderForms';
 import { useEditApiFormModal } from '../../hooks/UseForm';
 import { InvenTreeTable } from '../InvenTreeTable';
-import { PartColumn } from '../ColumnRenderers';
+import { PartColumn, DateColumn } from '../ColumnRenderers';
 import { type RowAction } from '@lib/components/RowActions';
 
 export default function ShipmentHistoryTable({
@@ -195,7 +195,12 @@ export default function ShipmentHistoryTable({
       },
       {
         accessor: 'return_qty',
-        title: t`Returned Qty`,
+        title: t`Return Qty`,
+        sortable: true
+      },
+      {
+        accessor: 'actual_returned_qty',
+        title: t`Actual Returned Qty`,
         sortable: true
       },
       {
@@ -203,7 +208,7 @@ export default function ShipmentHistoryTable({
         title: t`Actual Qty`,
         sortable: false,
         render: (record: any) => {
-          const actual = record.quantity - (record.return_qty || 0);
+          const actual = record.quantity - (record.actual_returned_qty || 0);
           return actual;
         }
       },
@@ -215,12 +220,10 @@ export default function ShipmentHistoryTable({
       },
       {
         accessor: 'variance',
-        title: t`Variance (Realtime)`,
+        title: t`Variance`,
         sortable: false,
         render: (record: any) => {
-          const actual = record.quantity - (record.return_qty || 0);
-          const stock = record.part_detail?.total_in_stock || 0;
-          const variance = stock - actual;
+          const variance = (record.actual_returned_qty || 0) - (record.return_qty || 0);
           const color = variance < 0 ? 'red' : variance > 0 ? 'teal' : 'gray';
           return (
             <Badge color={color} variant="light">
@@ -238,7 +241,12 @@ export default function ShipmentHistoryTable({
             {record.return_order_detail.reference}
           </Anchor>
         ) : '---'
-      }
+      },
+      DateColumn({
+        accessor: 'return_order_detail.creation_date',
+        title: t`Return Order Date`,
+        sortable: true
+      })
     );
 
     return columns;

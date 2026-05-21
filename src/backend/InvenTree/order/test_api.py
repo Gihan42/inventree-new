@@ -37,6 +37,8 @@ from users.models import Owner
 class OrderTest(InvenTreeAPITestCase):
     """Base class for order API unit testing."""
 
+    LIST_URL: str = ""
+
     fixtures = [
         'category',
         'part',
@@ -3099,5 +3101,57 @@ class ShipmentShopAPITest(InvenTreeAPITestCase):
         # 5. Try to increase beyond available unassigned quantity (e.g. increase by 10 to 26, only 4 available)
         # Should raise a validation error
         self.patch(allocation_detail_url, {'quantity': 26}, expected_code=400)
+
+    def test_actual_returned_qty_updates_warehouse_stock(self):
+        """Test that updating actual_returned_qty modifies warehouse stock correctly."""
+        shipment = models.SalesOrderShipment.objects.first()
+        order = shipment.order
+        part = Part.objects.first()
+        line = models.SalesOrderLineItem.objects.create(
+            order=order,
+            part=part,
+            quantity=10,
+        )
+        stock_item = StockItem.objects.create(
+            part=part,
+            quantity=10,
+            sales_order=order,
+            location=None
+        )
+
+        allocation = models.SalesOrderAllocation.objects.create(
+            line=line,
+            shipment=shipment,
+            item=stock_item,
+            quantity=5,
+        )
+
+        allocation_detail_url = reverse('api-so-allocation-detail', kwargs={'pk': allocation.pk})
+
+        # 1. Update actual_returned_qty to 5. Since no existing warehouse stock is there, it will create a new stock item with qty=5
+        response = self.patch(allocation_detail_url, {'actual_returned_qty': 5}, expected_code=200)
+        self.assertEqual(response.data['actual_returned_qty'], 5)
+
+        # Verify a warehouse stock item was created/updated
+        warehouse_items = StockItem.objects.filter(part=part, customer=None, belongs_to=None, sales_order=None)
+        self.assertTrue(warehouse_items.filter(quantity=5).exists())
+
+        # 2. Increase actual_returned_qty to 8. This should increase warehouse stock by 3 to 8
+        response = self.patch(allocation_detail_url, {'actual_returned_qty': 8}, expected_code=200)
+        self.assertEqual(response.data['actual_returned_qty'], 8)
+        self.assertTrue(warehouse_items.filter(quantity=8).exists())
+
+        # 3. Decrease actual_returned_qty to 3. This should decrease warehouse stock by 5 to 3
+        response = self.patch(allocation_detail_url, {'actual_returned_qty': 3}, expected_code=200)
+        self.assertEqual(response.data['actual_returned_qty'], 3)
+        self.assertTrue(warehouse_items.filter(quantity=3).exists())
+
+        # 4. Decrease by more than available warehouse stock.
+        wh_item = warehouse_items.filter(quantity=3).first()
+        wh_item.quantity = 1
+        wh_item.save()
+
+        # Try to decrease actual_returned_qty to 0 (diff = -3). This should raise a validation error
+        self.patch(allocation_detail_url, {'actual_returned_qty': 0}, expected_code=400)
 
 

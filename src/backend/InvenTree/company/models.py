@@ -2,7 +2,7 @@
 
 import os
 from decimal import Decimal
-from typing import TypedDict
+from typing import Any, Optional, TypedDict
 
 from django.apps import apps
 from django.conf import settings
@@ -114,6 +114,17 @@ class Company(
     IMAGE_RENAME = rename_company_image
     IMPORT_ID_FIELDS = ['name']
 
+    id: int
+    name: str
+    description: str
+    website: str
+    phone: str
+    email: Optional[str]
+    addresses: models.Manager
+    DoesNotExist: type[Exception]
+
+    objects = models.Manager()
+
     class Meta:
         """Metaclass defines extra model options."""
 
@@ -137,39 +148,39 @@ class Company(
             'description': self.description,
             'website': self.website,
             'phone': self.phone,
-            'email': self.email,
-            'address': str(self.address) if self.address else '',
+            'email': self.email or '',
+            'address': self.address or '',
         }
 
-    name = models.CharField(
+    name = models.CharField(  # type: ignore
         max_length=100,
         blank=False,
         help_text=_('Company name'),
         verbose_name=_('Company name'),
     )
 
-    description = models.CharField(
+    description = models.CharField(  # type: ignore
         max_length=500,
         verbose_name=_('Company description'),
         help_text=_('Description of the company'),
         blank=True,
     )
 
-    website = InvenTreeURLField(
+    website = InvenTreeURLField(  # type: ignore
         blank=True,
         verbose_name=_('Website'),
         help_text=_('Company website URL'),
         max_length=2000,
     )
 
-    phone = models.CharField(
+    phone = models.CharField(  # type: ignore
         max_length=50,
         verbose_name=_('Phone number'),
         blank=True,
         help_text=_('Contact phone number'),
     )
 
-    email = models.EmailField(
+    email = models.EmailField(  # type: ignore
         blank=True,
         null=True,
         verbose_name=_('Email'),
@@ -344,6 +355,20 @@ class Address(InvenTree.models.InvenTreeModel):
         link: External link to additional address information
     """
 
+    line1: str
+    line2: str
+    postal_code: str
+    postal_city: str
+    province: str
+    country: str
+    title: str
+    primary: bool
+    shipping_notes: str
+    internal_shipping_notes: str
+    link: str
+
+    objects = models.Manager()
+
     class Meta:
         """Metaclass defines extra model options."""
 
@@ -367,7 +392,7 @@ class Address(InvenTree.models.InvenTreeModel):
 
         populated_lines = []
         for line in available_lines:
-            if len(line) > 0:
+            if line:
                 populated_lines.append(line)
 
         return ', '.join(populated_lines)
@@ -378,7 +403,7 @@ class Address(InvenTree.models.InvenTreeModel):
         Rules:
         - If this address is marked as "primary", ensure that all other addresses for this company are marked as non-primary
         """
-        others = Address.objects.filter(company=self.company).exclude(pk=self.pk)
+        others = Address.objects.filter(company=self.company).exclude(pk=self.pk)  # type: ignore
 
         # If this is the *only* address for this company, make it the primary one
         if not others.exists():
@@ -388,7 +413,7 @@ class Address(InvenTree.models.InvenTreeModel):
 
         # Once this address is saved, check others
         if self.primary:
-            Address.objects.filter(company=self.company).exclude(pk=self.pk).filter(
+            Address.objects.filter(company=self.company).exclude(pk=self.pk).filter(  # type: ignore
                 primary=True
             ).update(primary=False)
 
@@ -405,76 +430,76 @@ class Address(InvenTree.models.InvenTreeModel):
         help_text=_('Select company'),
     )
 
-    title = models.CharField(
+    title = models.CharField(  # type: ignore
         max_length=100,
         verbose_name=_('Address title'),
         help_text=_('Title describing the address entry'),
         blank=False,
     )
 
-    primary = models.BooleanField(
+    primary = models.BooleanField(  # type: ignore
         default=False,
         verbose_name=_('Primary address'),
         help_text=_('Set as primary address'),
     )
 
-    line1 = models.CharField(
+    line1 = models.CharField(  # type: ignore
         max_length=50,
         verbose_name=_('Line 1'),
         help_text=_('Address line 1'),
         blank=True,
     )
 
-    line2 = models.CharField(
+    line2 = models.CharField(  # type: ignore
         max_length=50,
         verbose_name=_('Line 2'),
         help_text=_('Address line 2'),
         blank=True,
     )
 
-    postal_code = models.CharField(
+    postal_code = models.CharField(  # type: ignore
         max_length=10,
         verbose_name=_('Postal code'),
         help_text=_('Postal code'),
         blank=True,
     )
 
-    postal_city = models.CharField(
+    postal_city = models.CharField(  # type: ignore
         max_length=50,
         verbose_name=_('City/Region'),
         help_text=_('Postal code city/region'),
         blank=True,
     )
 
-    province = models.CharField(
+    province = models.CharField(  # type: ignore
         max_length=50,
         verbose_name=_('State/Province'),
         help_text=_('State or province'),
         blank=True,
     )
 
-    country = models.CharField(
+    country = models.CharField(  # type: ignore
         max_length=50,
         verbose_name=_('Country'),
         help_text=_('Address country'),
         blank=True,
     )
 
-    shipping_notes = models.CharField(
+    shipping_notes = models.CharField(  # type: ignore
         max_length=100,
         verbose_name=_('Courier shipping notes'),
         help_text=_('Notes for shipping courier'),
         blank=True,
     )
 
-    internal_shipping_notes = models.CharField(
+    internal_shipping_notes = models.CharField(  # type: ignore
         max_length=100,
         verbose_name=_('Internal shipping notes'),
         help_text=_('Shipping notes for internal use'),
         blank=True,
     )
 
-    link = InvenTreeURLField(
+    link = InvenTreeURLField(  # type: ignore
         blank=True,
         verbose_name=_('Link'),
         help_text=_('Link to address information (external)'),
@@ -500,6 +525,9 @@ class ManufacturerPart(
     """
 
     IMPORT_ID_FIELDS = ['MPN']
+
+    DoesNotExist: type[Exception]
+    objects = models.Manager()
 
     class Meta:
         """Metaclass defines extra model options."""
@@ -630,6 +658,15 @@ class SupplierPart(
 
     IMPORT_ID_FIELDS = ['SKU']
 
+    id: int
+    primary: bool
+    pack_quantity: str
+    pack_quantity_native: Decimal
+    availability_updated: Any
+    pricebreaks: models.Manager
+    purchase_order_line_items: models.Manager
+    objects = models.Manager()
+
     class Meta:
         """Metaclass defines extra model options."""
 
@@ -649,11 +686,11 @@ class SupplierPart(
 
     def get_absolute_url(self):
         """Return the web URL of the detail view for this SupplierPart."""
-        return InvenTree.helpers.pui_url(f'/purchasing/supplier-part/{self.id}')
+        return InvenTree.helpers.pui_url(f'/purchasing/supplier-part/{self.id}')  # type: ignore
 
     def api_instance_filters(self):
         """Return custom API filters for this particular instance."""
-        return {'manufacturer_part': {'part': self.part.pk}}
+        return {'manufacturer_part': {'part': self.part.pk}}  # type: ignore
 
     @classmethod
     def barcode_model_type_code(cls):
@@ -679,11 +716,11 @@ class SupplierPart(
             try:
                 # Attempt conversion to specified unit
                 native_value = InvenTree.conversion.convert_physical_value(
-                    self.pack_quantity, self.part.units, strip_units=False
+                    self.pack_quantity, self.part.units, strip_units=False  # type: ignore
                 )
 
                 # If part units are not provided, value must be dimensionless
-                if not self.part.units and not InvenTree.conversion.is_dimensionless(
+                if not self.part.units and not InvenTree.conversion.is_dimensionless(  # type: ignore
                     native_value
                 ):
                     raise ValidationError({
@@ -693,13 +730,13 @@ class SupplierPart(
                     })
 
                 # Native value must be greater than zero
-                if float(native_value.magnitude) <= 0:
+                if float(native_value.magnitude) <= 0:  # type: ignore
                     raise ValidationError({
                         'pack_quantity': _('Pack units must be greater than zero')
                     })
 
                 # Update native pack units value
-                self.pack_quantity_native = Decimal(native_value.magnitude)
+                self.pack_quantity_native = Decimal(native_value.magnitude)  # type: ignore
 
             except ValidationError as e:
                 raise ValidationError({'pack_quantity': e.messages})
@@ -723,10 +760,10 @@ class SupplierPart(
 
             # Retrieve manufacturer part
             try:
-                manufacturer_part = ManufacturerPart.objects.get(
+                manufacturer_part = ManufacturerPart.objects.get(  # type: ignore
                     manufacturer__name=manufacturer_name, MPN=MPN
                 )
-            except (ValueError, Company.DoesNotExist):
+            except (ValueError, Company.DoesNotExist):  # type: ignore
                 # ManufacturerPart does not exist
                 pass
 
@@ -743,7 +780,7 @@ class SupplierPart(
         self.validate_unique()
 
         # Ensure that only one SupplierPart is marked as "primary" for a given Part
-        others = SupplierPart.objects.filter(part=self.part).exclude(pk=self.pk)
+        others = SupplierPart.objects.filter(part=self.part).exclude(pk=self.pk)  # type: ignore
 
         # If this is the *only* SupplierPart for this Part, make it the primary one
         if not others.exists():
@@ -753,7 +790,7 @@ class SupplierPart(
 
         # Once this SupplierPart is saved, check others
         if self.primary:
-            SupplierPart.objects.filter(part=self.part).exclude(pk=self.pk).filter(
+            SupplierPart.objects.filter(part=self.part).exclude(pk=self.pk).filter(  # type: ignore
                 primary=True
             ).update(primary=False)
 
@@ -787,7 +824,7 @@ class SupplierPart(
         help_text=_('Is this supplier part active?'),
     )
 
-    primary = models.BooleanField(
+    primary = models.BooleanField(  # type: ignore
         default=False,
         verbose_name=_('Primary'),
         help_text=_('Is this the primary supplier part for the linked Part?'),
@@ -844,7 +881,7 @@ class SupplierPart(
         help_text=_('Part packaging'),
     )
 
-    pack_quantity = models.CharField(
+    pack_quantity = models.CharField(  # type: ignore
         max_length=25,
         verbose_name=_('Pack Quantity'),
         help_text=_(
@@ -853,13 +890,13 @@ class SupplierPart(
         blank=True,
     )
 
-    pack_quantity_native = RoundingDecimalField(
+    pack_quantity_native = RoundingDecimalField(  # type: ignore
         max_digits=20, decimal_places=10, default=1, null=True
     )
 
     def base_quantity(self, quantity=1) -> Decimal:
         """Calculate the base unit quantity for a given quantity."""
-        q = Decimal(quantity) * Decimal(self.pack_quantity_native)
+        q = Decimal(quantity) * self.pack_quantity_native
         q = round(q, 10).normalize()
 
         return q
@@ -893,7 +930,7 @@ class SupplierPart(
     def update_available_quantity(self, quantity):
         """Update the available quantity for this SupplierPart."""
         self.available = quantity
-        self.availability_updated = InvenTree.helpers.current_time()
+        self.availability_updated = InvenTree.helpers.current_time()  # type: ignore
         self.save()
 
     @property
@@ -986,8 +1023,8 @@ class SupplierPart(
         """Format a string representation of a SupplierPart."""
         s = ''
 
-        if self.part.IPN:
-            s += f'{self.part.IPN}'
+        if self.part.IPN:  # type: ignore
+            s += f'{self.part.IPN}'  # type: ignore
             s += ' | '
 
         s += f'{self.supplier.name} | {self.SKU}'
@@ -1011,6 +1048,8 @@ class SupplierPriceBreak(common.models.PriceBreak):
         cost: Cost at specified quantity
         currency: Reference to the currency of this pricebreak (leave empty for base currency)
     """
+
+    objects = models.Manager()
 
     class Meta:
         """Metaclass defines extra model options."""

@@ -1546,7 +1546,7 @@ class SalesOrderAllocationSerializer(
         is_return_only = False
         if self.instance and data is not empty:
             keys = set(data.keys())
-            if keys.issubset({'return_qty', 'return_order'}):
+            if keys.issubset({'return_qty', 'actual_returned_qty', 'return_order'}):
                 is_return_only = True
 
         if is_return_only:
@@ -1564,6 +1564,7 @@ class SalesOrderAllocationSerializer(
             'item',
             'quantity',
             'return_qty',
+            'actual_returned_qty',
             'return_order',
             'shipment',
             'shop',
@@ -1694,11 +1695,17 @@ class SalesOrderAllocationSerializer(
         new_return_qty = validated_data.get('return_qty', old_return_qty)
 
         instance.return_qty = new_return_qty
+
+        old_actual_qty = original_instance.actual_returned_qty
+        new_actual_qty = validated_data.get('actual_returned_qty', old_actual_qty)
+
+        instance.actual_returned_qty = new_actual_qty
+
         if 'return_order' in validated_data:
             instance.return_order = validated_data['return_order']
 
-        if new_return_qty != old_return_qty:
-            diff = new_return_qty - old_return_qty
+        if new_actual_qty != old_actual_qty:
+            diff = new_actual_qty - old_actual_qty
             with transaction.atomic():
                 import stock.models
                 from stock.status_codes import StockHistoryCode
@@ -1732,7 +1739,7 @@ class SalesOrderAllocationSerializer(
                 if stock_item:
                     if stock_item.quantity + diff < 0:
                         raise ValidationError({
-                            'return_qty': f'Cannot reduce returned quantity by {abs(diff)} because the warehouse stock is only {stock_item.quantity}'
+                            'actual_returned_qty': f'Cannot reduce actual returned quantity by {abs(diff)} because the warehouse stock is only {stock_item.quantity}'
                         })
                     stock_item.quantity += diff
                     stock_item.save()
@@ -1741,12 +1748,12 @@ class SalesOrderAllocationSerializer(
                         StockHistoryCode.RETURNED_FROM_CUSTOMER if diff > 0 else StockHistoryCode.STOCK_REMOVE,
                         user,
                         deltas={'quantity': float(stock_item.quantity)},
-                        notes=f'Returned qty updated to {new_return_qty} for Sales Order Allocation {instance.pk}'
+                        notes=f'Actual returned qty updated to {new_actual_qty} for Sales Order Allocation {instance.pk}'
                     )
                 else:
                     if diff < 0:
                         raise ValidationError({
-                            'return_qty': f'Cannot reduce returned quantity because there is no warehouse stock for this part to deduct from.'
+                            'actual_returned_qty': f'Cannot reduce actual returned quantity because there is no warehouse stock for this part to deduct from.'
                         })
                     stock_item = stock.models.StockItem.objects.create(
                         part=instance.item.part,
@@ -1757,7 +1764,7 @@ class SalesOrderAllocationSerializer(
                         StockHistoryCode.RETURNED_FROM_CUSTOMER,
                         user,
                         deltas={'quantity': float(diff)},
-                        notes=f'Created via shop return. Returned qty updated to {new_return_qty} for Sales Order Allocation {instance.pk}'
+                        notes=f'Created via shop return. Actual returned qty updated to {new_actual_qty} for Sales Order Allocation {instance.pk}'
                     )
 
         from decimal import Decimal
