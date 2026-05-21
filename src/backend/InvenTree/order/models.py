@@ -2666,6 +2666,22 @@ class SalesOrderAllocation(models.Model):
         help_text=_('Assign this allocation to a specific shop within the shipment'),
     )
 
+    return_qty = models.PositiveIntegerField(
+        default=0,
+        verbose_name=_('Return Quantity'),
+        help_text=_('Quantity returned by the shop'),
+    )
+
+    return_order = models.ForeignKey(
+        'order.ReturnOrder',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='allocations',
+        verbose_name=_('Return Order'),
+        help_text=_('Associate this allocation with a specific return order'),
+    )
+
     item = models.ForeignKey(
         'stock.StockItem',
         on_delete=models.CASCADE,

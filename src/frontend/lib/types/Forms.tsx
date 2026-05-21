@@ -119,7 +119,7 @@ export type ApiFormFieldType = {
   placeholderWarningCompare?: string | number;
   placeholderWarning?: string;
   addCreateFields?: ApiFormFieldSet;
-  description?: string;
+  description?: ReactNode;
   preFieldContent?: JSX.Element;
   postFieldContent?: JSX.Element;
   leftSection?: JSX.Element;

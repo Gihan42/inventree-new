@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 
 from rest_framework import serializers
 from rest_framework.serializers import ValidationError
+from rest_framework.fields import empty
 from sql_util.utils import SubqueryCount, SubquerySum
 
 import build.serializers
@@ -1516,6 +1517,22 @@ class SalesOrderShipmentSerializer(
     parameters = common.filters.enable_parameters_filter()
 
 
+class LazyReturnOrderSerializer(InvenTreeModelSerializer):
+    """Wrapper serializer to avoid forward reference issues for ReturnOrder."""
+
+    class Meta:
+        """Metaclass options."""
+
+        model = order.models.ReturnOrder
+        fields = ['pk', 'reference']
+
+    def to_representation(self, instance):
+        """Represent the return order using the full ReturnOrderSerializer."""
+        from order.serializers import ReturnOrderSerializer
+        serializer = ReturnOrderSerializer(instance, context=self.context)
+        return serializer.data
+
+
 class SalesOrderAllocationSerializer(
     FilterableSerializerMixin, InvenTreeModelSerializer
 ):
@@ -1523,6 +1540,20 @@ class SalesOrderAllocationSerializer(
 
     This includes some fields from the related model objects.
     """
+
+    def run_validation(self, data=empty):
+        """Bypass model-level clean/choices validation when only updating return fields."""
+        is_return_only = False
+        if self.instance and data is not empty:
+            keys = set(data.keys())
+            if keys.issubset({'return_qty', 'return_order'}):
+                is_return_only = True
+
+        if is_return_only:
+            import rest_framework.serializers
+            return rest_framework.serializers.ModelSerializer.run_validation(self, data)
+
+        return super().run_validation(data)
 
     class Meta:
         """Metaclass options."""
@@ -1532,6 +1563,8 @@ class SalesOrderAllocationSerializer(
             'pk',
             'item',
             'quantity',
+            'return_qty',
+            'return_order',
             'shipment',
             'shop',
             # Annotated read-only fields
@@ -1548,6 +1581,7 @@ class SalesOrderAllocationSerializer(
             'location_detail',
             'shipment_detail',
             'shop_detail',
+            'return_order_detail',
         ]
         read_only_fields = ['line', '']
 
@@ -1640,10 +1674,91 @@ class SalesOrderAllocationSerializer(
         default_include=True,
     )
 
+    return_order_detail = OptionalField(
+        serializer_class=LazyReturnOrderSerializer,
+        serializer_kwargs={
+            'source': 'return_order',
+            'many': False,
+            'read_only': True,
+            'allow_null': True,
+        },
+        default_include=True,
+    )
+
     def update(self, instance, validated_data):
         """Custom update to support splitting allocations across multiple shops."""
         # Fetch the original, unmutated instance from the database before validated_data was applied by run_validation
         original_instance = self.Meta.model.objects.get(pk=instance.pk)
+
+        old_return_qty = original_instance.return_qty
+        new_return_qty = validated_data.get('return_qty', old_return_qty)
+
+        instance.return_qty = new_return_qty
+        if 'return_order' in validated_data:
+            instance.return_order = validated_data['return_order']
+
+        if new_return_qty != old_return_qty:
+            diff = new_return_qty - old_return_qty
+            with transaction.atomic():
+                import stock.models
+                from stock.status_codes import StockHistoryCode
+
+                target_location = instance.item.part.default_location
+                if not target_location:
+                    target_location = stock.models.StockLocation.objects.first()
+
+                stock_item = stock.models.StockItem.objects.filter(
+                    part=instance.item.part,
+                    customer=None,
+                    belongs_to=None,
+                    sales_order=None,
+                    is_building=False,
+                    location=target_location,
+                    serial=None
+                ).first()
+
+                if not stock_item:
+                    stock_item = stock.models.StockItem.objects.filter(
+                        part=instance.item.part,
+                        customer=None,
+                        belongs_to=None,
+                        sales_order=None,
+                        is_building=False,
+                        serial=None
+                    ).first()
+
+                user = self.context['request'].user if 'request' in self.context else None
+
+                if stock_item:
+                    if stock_item.quantity + diff < 0:
+                        raise ValidationError({
+                            'return_qty': f'Cannot reduce returned quantity by {abs(diff)} because the warehouse stock is only {stock_item.quantity}'
+                        })
+                    stock_item.quantity += diff
+                    stock_item.save()
+
+                    stock_item.add_tracking_entry(
+                        StockHistoryCode.RETURNED_FROM_CUSTOMER if diff > 0 else StockHistoryCode.STOCK_REMOVE,
+                        user,
+                        deltas={'quantity': float(stock_item.quantity)},
+                        notes=f'Returned qty updated to {new_return_qty} for Sales Order Allocation {instance.pk}'
+                    )
+                else:
+                    if diff < 0:
+                        raise ValidationError({
+                            'return_qty': f'Cannot reduce returned quantity because there is no warehouse stock for this part to deduct from.'
+                        })
+                    stock_item = stock.models.StockItem.objects.create(
+                        part=instance.item.part,
+                        quantity=diff,
+                        location=target_location,
+                    )
+                    stock_item.add_tracking_entry(
+                        StockHistoryCode.RETURNED_FROM_CUSTOMER,
+                        user,
+                        deltas={'quantity': float(diff)},
+                        notes=f'Created via shop return. Returned qty updated to {new_return_qty} for Sales Order Allocation {instance.pk}'
+                    )
 
         from decimal import Decimal
         old_qty = Decimal(str(original_instance.quantity))

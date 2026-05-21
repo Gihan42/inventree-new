@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useEffect } from 'react';
 
 import { ActionButton } from '@lib/components/ActionButton';
 import {
@@ -81,6 +81,16 @@ export default function SalesOrderAllocationTable({
   }, [partId, isSubTable]);
 
   const table = useTable(tableId);
+
+  useEffect(() => {
+    const handleRefresh = () => {
+      table.refreshTable();
+    };
+    window.addEventListener('refresh-shipment-data', handleRefresh);
+    return () => {
+      window.removeEventListener('refresh-shipment-data', handleRefresh);
+    };
+  }, [table]);
 
   const tableFilters: TableFilter[] = useMemo(() => {
     const filters: TableFilter[] = [

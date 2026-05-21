@@ -1176,7 +1176,41 @@ class SalesOrderAllocationFilter(FilterSet):
         """Metaclass options."""
 
         model = models.SalesOrderAllocation
-        fields = ['shipment', 'line', 'item', 'shop']
+        fields = ['shipment', 'line', 'item', 'shop', 'return_order']
+
+    customer = rest_filters.ModelChoiceFilter(
+        queryset=company.models.Company.objects.all(),
+        field_name='line__order__customer',
+        label=_('Customer'),
+    )
+
+    return_order = rest_filters.ModelChoiceFilter(
+        queryset=models.ReturnOrder.objects.all(),
+        field_name='return_order',
+        label=_('Return Order'),
+    )
+
+    has_return_order = rest_filters.BooleanFilter(
+        label=_('Has Return Order'), method='filter_has_return_order'
+    )
+
+    def filter_has_return_order(self, queryset, name, value):
+        """Filter by whether or not the allocation has been assigned to a return order."""
+        if str2bool(value):
+            return queryset.exclude(return_order=None)
+        return queryset.filter(return_order=None)
+
+
+    start_date = rest_filters.DateFilter(
+        field_name='shipment__shipment_date',
+        lookup_expr='gte',
+        label=_('Shipment Date (Min)'),
+    )
+    end_date = rest_filters.DateFilter(
+        field_name='shipment__shipment_date',
+        lookup_expr='lte',
+        label=_('Shipment Date (Max)'),
+    )
 
     assigned_to_shop = rest_filters.BooleanFilter(
         label=_('Has Shop'), method='filter_assigned_to_shop'

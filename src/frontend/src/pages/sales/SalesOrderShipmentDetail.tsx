@@ -30,7 +30,8 @@ import {
   IconTruckDelivery,
   IconCheck,
   IconX,
-  IconEdit
+  IconEdit,
+  IconHistory
 } from '@tabler/icons-react';
 import { useMemo, useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -81,6 +82,7 @@ import { useUserState } from '../../states/UserState';
 import SalesOrderAllocationTable from '../../tables/sales/SalesOrderAllocationTable';
 import { ReturnOrderTable } from '../../tables/sales/ReturnOrderTable';
 import ShipmentShopTable from '../../tables/sales/ShipmentShopTable';
+import ShipmentHistoryTable from '../../tables/sales/ShipmentHistoryTable';
 import { api } from '../../App';
 
 export function ShipmentDeliveryBreakdown({
@@ -107,6 +109,16 @@ export function ShipmentDeliveryBreakdown({
   const [editingQty, setEditingQty] = useState<number>(0);
 
   const [shopsModalOpen, setShopsModalOpen] = useState(false);
+
+  useEffect(() => {
+    const handleRefresh = () => {
+      setRefreshCount((prev) => prev + 1);
+    };
+    window.addEventListener('refresh-shipment-data', handleRefresh);
+    return () => {
+      window.removeEventListener('refresh-shipment-data', handleRefresh);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -414,6 +426,7 @@ export function ShipmentDeliveryBreakdown({
                             <Table.Th style={{ fontSize: '11px' }}>{t`Part`}</Table.Th>
                             <Table.Th style={{ fontSize: '11px' }}>{t`Serial/Batch`}</Table.Th>
                             <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Quantity`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Returned`}</Table.Th>
                             {isPending && <Table.Th style={{ width: '80px' }} />}
                           </Table.Tr>
                         </Table.Thead>
@@ -490,6 +503,9 @@ export function ShipmentDeliveryBreakdown({
                                     )}
                                   </Group>
                                 )}
+                              </Table.Td>
+                              <Table.Td style={{ fontSize: '12px', textAlign: 'right' }} fw={600}>
+                                {alloc.return_qty || 0}
                               </Table.Td>
                               {isPending && (
                                 <Table.Td style={{ textAlign: 'right' }}>
@@ -679,6 +695,16 @@ export default function SalesOrderShipmentDetail() {
     pk: shipment.order_detail?.customer,
     hasPrimaryKey: true
   });
+
+  useEffect(() => {
+    const handleRefresh = () => {
+      refreshShipment();
+    };
+    window.addEventListener('refresh-shipment-data', handleRefresh);
+    return () => {
+      window.removeEventListener('refresh-shipment-data', handleRefresh);
+    };
+  }, [refreshShipment]);
 
   const isPending = useMemo(() => !shipment.shipment_date, [shipment]);
 
@@ -871,6 +897,14 @@ export default function SalesOrderShipmentDetail() {
             shipmentId={Number(id)}
             isPending={isPending}
           />
+        )
+      },
+      {
+        name: 'history',
+        label: t`Shipment History`,
+        icon: <IconHistory />,
+        content: (
+          <ShipmentHistoryTable shipmentId={Number(id)} />
         )
       },
       {

@@ -614,15 +614,14 @@ function StockOperationsRow({
 
   const handleCasesChange = (val: number | string) => {
     const valNum = typeof val === 'number' ? val : parseFloat(val);
-    if (isNaN(valNum) || valNum <= 0) {
+    if (Number.isNaN(valNum) || valNum <= 0) {
       setIsClamped(false);
       setQuantity(0);
       props.changeFn(props.idx, 'quantity', 0);
       return;
     }
-    let totalBottles = valNum * packaging;
+    const totalBottles = valNum * packaging;
     if (maxStock > 0 && totalBottles > maxAllowed) {
-      totalBottles = maxAllowed;
       setIsClamped(true);
     } else {
       setIsClamped(false);
@@ -633,15 +632,14 @@ function StockOperationsRow({
 
   const handleBottlesChange = (val: number | string) => {
     const valNum = typeof val === 'number' ? val : parseFloat(val);
-    if (isNaN(valNum) || valNum <= 0) {
+    if (Number.isNaN(valNum) || valNum <= 0) {
       setIsClamped(false);
       setQuantity(0);
       props.changeFn(props.idx, 'quantity', 0);
       return;
     }
-    let totalBottles = valNum;
+    const totalBottles = valNum;
     if (maxStock > 0 && totalBottles > maxAllowed) {
-      totalBottles = maxAllowed;
       setIsClamped(true);
     } else {
       setIsClamped(false);
@@ -652,15 +650,14 @@ function StockOperationsRow({
 
   const handleQuantityChange = (val: any) => {
     const valNum = parseFloat(val);
-    if (isNaN(valNum) || valNum <= 0) {
+    if (Number.isNaN(valNum) || valNum <= 0) {
       setIsClamped(false);
       setQuantity(val);
       props.changeFn(props.idx, 'quantity', val);
       return;
     }
-    let totalBottles = valNum;
+    const totalBottles = valNum;
     if (maxStock > 0 && totalBottles > maxAllowed) {
-      totalBottles = maxAllowed;
       setIsClamped(true);
     } else {
       setIsClamped(false);
@@ -755,117 +752,115 @@ function StockOperationsRow({
             {add && !setMax && record?.part_detail?.packaging > 1 ? (
               <Stack gap='xs'>
                 {/* Warning: already at or over max stock */}
-                {isOverMax ? (
+                {isOverMax && (
                   <Stack gap='4px'>
-                    <Badge color='red' variant='filled' size='sm' fullWidth>
-                      {t`Stock Already At/Over Maximum`}
+                    <Badge color='orange' variant='light' size='xs' fullWidth>
+                      {t`Warning: Stock At/Over Maximum`}
                     </Badge>
-                    <Text size='xs' c='red' style={{ fontWeight: 500 }}>
-                      {t`Current: ${currentStock} ${units} — Max: ${maxStock} ${units}. Cannot add more stock.`}
+                    <Text size='xs' c='orange' style={{ fontWeight: 500 }}>
+                      {t`Current: ${currentStock} ${units} — Max: ${maxStock} ${units}`}
                     </Text>
                   </Stack>
-                ) : (
-                  <>
-                    {/* Auto-suggest: show how much can be added */}
-                    {maxStock > 0 && maxAllowed !== Infinity && (
-                      <Stack gap='2px'>
-                        <Badge color='green' variant='light' size='xs' fullWidth>
-                          {t`Suggested Max to Add`}
-                        </Badge>
-                        <Text size='xs' c='teal' style={{ fontWeight: 600 }}>
-                          {suggestedCases! > 0
-                            ? suggestedBottles! > 0
-                              ? t`${suggestedCases} case(s) + ${suggestedBottles} bottle(s) = ${maxAllowed} ${units}`
-                              : t`${suggestedCases} case(s) = ${maxAllowed} ${units}`
-                            : t`${suggestedBottles} bottle(s) = ${maxAllowed} ${units}`
-                          }
-                        </Text>
-                      </Stack>
-                    )}
-                    <Flex align='center' gap='xs' wrap='nowrap'>
-                      <Stack gap='2px'>
-                        <Text size='xs' c='dimmed'>{t`Cases`}</Text>
-                        <NumberInput
-                          value={quantity === 0 || quantity === '' || quantity === undefined ? '' : Number((quantity / packaging).toFixed(4))}
-                          onChange={handleCasesChange}
-                          min={0}
-                          max={maxStock > 0 ? Math.floor(maxAllowed / packaging) : undefined}
-                          size='xs'
-                          disabled={isOverMax}
-                          styles={{ input: { width: '80px', textAlign: 'center' } }}
-                        />
-                      </Stack>
-                      <Text size='sm' style={{ marginTop: '16px' }}>➔</Text>
-                      <Stack gap='2px'>
-                        <Text size='xs' c='dimmed'>{t`Bottles`}</Text>
-                        <NumberInput
-                          value={quantity === 0 || quantity === '' ? '' : quantity}
-                          onChange={handleBottlesChange}
-                          min={0}
-                          max={maxStock > 0 ? maxAllowed : undefined}
-                          size='xs'
-                          disabled={isOverMax}
-                          styles={{ input: { width: '85px', textAlign: 'center' } }}
-                        />
-                      </Stack>
-                    </Flex>
-                    {isClamped && (
-                      <Stack gap='2px'>
-                        <Badge color='orange' variant='light' size='xs' fullWidth>
-                          {t`Adjusted to Max Allowed`}
-                        </Badge>
-                        <Text size='10px' c='orange' style={{ fontWeight: 500 }}>
-                          {t`Maximum you can add: ${suggestedCases} case(s) + ${suggestedBottles} bottle(s) = ${maxAllowed} ${units}`}
-                        </Text>
-                      </Stack>
-                    )}
-                  </>
                 )}
+                <>
+                  {/* Auto-suggest: show how much can be added */}
+                  {maxStock > 0 && maxAllowed !== Infinity && !isOverMax && (
+                    <Stack gap='2px'>
+                      <Badge color='green' variant='light' size='xs' fullWidth>
+                        {t`Suggested Max to Add`}
+                      </Badge>
+                      <Text size='xs' c='teal' style={{ fontWeight: 600 }}>
+                        {(suggestedCases ?? 0) > 0
+                          ? (suggestedBottles ?? 0) > 0
+                            ? t`${suggestedCases ?? 0} case(s) + ${suggestedBottles ?? 0} bottle(s) = ${maxAllowed} ${units}`
+                            : t`${suggestedCases ?? 0} case(s) = ${maxAllowed} ${units}`
+                          : t`${suggestedBottles ?? 0} bottle(s) = ${maxAllowed} ${units}`
+                        }
+                      </Text>
+                    </Stack>
+                  )}
+                  <Flex align='center' gap='xs' wrap='nowrap'>
+                    <Stack gap='2px'>
+                      <Text size='xs' c='dimmed'>{t`Cases`}</Text>
+                      <NumberInput
+                        value={quantity === 0 || quantity === '' || quantity === undefined ? '' : Number((quantity / packaging).toFixed(4))}
+                        onChange={handleCasesChange}
+                        min={0}
+                        size='xs'
+                        disabled={false}
+                        styles={{ input: { width: '80px', textAlign: 'center' } }}
+                      />
+                    </Stack>
+                    <Text size='sm' style={{ marginTop: '16px' }}>➔</Text>
+                    <Stack gap='2px'>
+                      <Text size='xs' c='dimmed'>{t`Bottles`}</Text>
+                      <NumberInput
+                        value={quantity === 0 || quantity === '' ? '' : quantity}
+                        onChange={handleBottlesChange}
+                        min={0}
+                        size='xs'
+                        disabled={false}
+                        styles={{ input: { width: '85px', textAlign: 'center' } }}
+                      />
+                    </Stack>
+                  </Flex>
+                  {isClamped && (
+                    <Stack gap='2px'>
+                      <Badge color='orange' variant='light' size='xs' fullWidth>
+                        {t`Warning: Exceeds Suggested Max`}
+                      </Badge>
+                      <Text size='10px' c='orange' style={{ fontWeight: 500 }}>
+                        {t`Exceeds remaining stock capacity: ${maxAllowed} ${units}`}
+                      </Text>
+                    </Stack>
+                  )}
+                </>
               </Stack>
             ) : (
               <Stack gap='xs'>
                 {/* Warning: already at or over max stock (no-packaging path) */}
-                {add && !setMax && isOverMax ? (
+                {add && !setMax && isOverMax && (
                   <Stack gap='4px'>
-                    <Badge color='red' variant='filled' size='sm'>
-                      {t`Stock Already At/Over Maximum`}
+                    <Badge color='orange' variant='light' size='xs'>
+                      {t`Warning: Stock At/Over Maximum`}
                     </Badge>
-                    <Text size='xs' c='red' style={{ fontWeight: 500 }}>
-                      {t`Current: ${currentStock} — Max: ${maxStock} ${units}. Cannot add more.`}
+                    <Text size='xs' c='orange' style={{ fontWeight: 500 }}>
+                      {t`Current: ${currentStock} — Max: ${maxStock} ${units}`}
                     </Text>
                   </Stack>
-                ) : (
-                  <>
-                    {/* Auto-suggest for simple quantity input */}
-                    {add && !setMax && maxStock > 0 && maxAllowed !== Infinity && (
-                      <Badge color='green' variant='light' size='xs'>
-                        {t`Max you can add: ${maxAllowed} ${units}`}
-                      </Badge>
-                    )}
-                    <StandaloneField
-                      fieldName='quantity'
-                      fieldDefinition={{
-                        field_type: 'number',
-                        value: quantity,
-                        onValueChange: add && !setMax ? handleQuantityChange : (value: any) => {
-                          setQuantity(value);
-                          props.changeFn(props.idx, 'quantity', value);
-                        }
-                      }}
-                      error={props.rowErrors?.quantity?.message}
-                    />
-                    {add && !setMax && isClamped && (
-                      <Stack gap='2px'>
-                        <Badge color='orange' variant='light' size='xs'>
-                          {t`Adjusted to Max Allowed`}
-                        </Badge>
-                        <Text size='10px' c='orange' style={{ fontWeight: 500 }}>
-                          {t`You can only add ${maxAllowed} ${units}`}
-                        </Text>
-                      </Stack>
-                    )}
-                  </>
                 )}
+                <>
+                  {/* Auto-suggest for simple quantity input */}
+                  {add && !setMax && maxStock > 0 && maxAllowed !== Infinity && !isOverMax && (
+                    <Badge color='green' variant='light' size='xs'>
+                      {t`Suggested Max to Add: ${maxAllowed} ${units}`}
+                    </Badge>
+                  )}
+                  <StandaloneField
+                    fieldName='quantity'
+                    fieldDefinition={{
+                      field_type: 'number',
+                      value: quantity,
+                      onValueChange: add && !setMax ? handleQuantityChange : (value: any) => {
+                        setQuantity(value);
+                        props.changeFn(props.idx, 'quantity', value);
+                      },
+                      label: t`Quantity`,
+                      icon: <InvenTreeIcon icon='number' />
+                    }}
+                    error={props.rowErrors?.quantity?.message}
+                  />
+                  {add && !setMax && isClamped && (
+                    <Stack gap='2px'>
+                      <Badge color='orange' variant='light' size='xs'>
+                        {t`Warning: Exceeds Suggested Max`}
+                      </Badge>
+                      <Text size='10px' c='orange' style={{ fontWeight: 500 }}>
+                        {t`Exceeds remaining stock capacity: ${maxAllowed} ${units}`}
+                      </Text>
+                    </Stack>
+                  )}
+                </>
               </Stack>
             )}
           </Table.Td>

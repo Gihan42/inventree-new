@@ -4,6 +4,7 @@ import {
   IconBuildingStore,
   IconCalendar,
   IconCubeSend,
+  IconHistory,
   IconListDetails,
   IconTable,
   IconTruckDelivery,
@@ -29,6 +30,8 @@ import SalesOrderFilters from '../../tables/sales/SalesOrderFilters';
 import SalesOrderParametricTable from '../../tables/sales/SalesOrderParametricTable';
 import SalesOrderShipmentTable from '../../tables/sales/SalesOrderShipmentTable';
 import { SalesOrderTable } from '../../tables/sales/SalesOrderTable';
+import ShipmentHistoryTable from '../../tables/sales/ShipmentHistoryTable';
+import ReturnOrderHistoryTable from '../../tables/sales/ReturnOrderHistoryTable';
 
 function SalesOrderCalendar() {
   const calendarFilters: TableFilter[] = useMemo(() => {
@@ -118,6 +121,22 @@ export default function SalesIndex() {
             showOrderInfo
             filters={{ shipped: false, order_outstanding: true }}
           />
+        )
+      },
+      {
+        name: 'shipment-history',
+        label: t`Shipment History`,
+        icon: <IconHistory />,
+        content: (
+          <ShipmentHistoryTable showOrderInfo />
+        )
+      },
+      {
+        name: 'return-order-history',
+        label: t`Return Order History`,
+        icon: <IconTruckReturn />,
+        content: (
+          <ReturnOrderHistoryTable showOrderInfo />
         )
       },
       SegmentedControlPanel({

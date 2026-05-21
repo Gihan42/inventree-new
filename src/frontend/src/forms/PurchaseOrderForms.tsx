@@ -102,11 +102,11 @@ export function usePurchaseOrderLineItemFields({
   const suggestedOrderCases = maxAllowedToOrder !== Infinity && packaging > 1 ? Math.floor(maxAllowedToOrder / packaging) : null;
   const suggestedOrderBottles = maxAllowedToOrder !== Infinity && packaging > 1 ? maxAllowedToOrder % packaging : null;
 
-  // Clamp an input quantity to the remaining capacity
+  // Clamp an input quantity to the remaining capacity - now only warning, no hard clamp!
   const clampToMax = (qty: number): number => {
     if (maxStock > 0 && qty > maxAllowedToOrder) {
       setQuantityClamped(true);
-      return maxAllowedToOrder === Infinity ? qty : maxAllowedToOrder;
+      return qty;
     }
     setQuantityClamped(false);
     return qty;
@@ -157,9 +157,21 @@ export function usePurchaseOrderLineItemFields({
           price_breaks: true
         },
         onValueChange: (value, record) => {
+          const partDetail = record?.part_detail ?? {};
           setPriceBreaks(record?.price_breaks ?? []);
-          setPart(record?.part_detail ?? {});
+          setPart(partDetail);
           setQuantityClamped(false);
+
+          if (create) {
+            const maxStockVal = partDetail?.maximum_stock || 0;
+            const currentStockVal = partDetail?.total_in_stock || 0;
+            if (maxStockVal > 0) {
+              const maxAllowed = Math.max(0, maxStockVal - currentStockVal);
+              setQuantity(maxAllowed);
+            } else {
+              setQuantity(1);
+            }
+          }
         },
         adjustFilters: (adjust: ApiFormAdjustFilterType) => {
           return {
@@ -196,13 +208,15 @@ export function usePurchaseOrderLineItemFields({
         field_type: 'string',
         label: t`Cases & Bottles`,
         description: isAlreadyOverMax
-          ? t`Stock already at/over maximum — cannot order more`
-          : maxStock > 0 && maxAllowedToOrder !== Infinity
-            ? packaging > 1
-              ? t`Max you can order: ${suggestedOrderCases ?? 0} case(s) + ${suggestedOrderBottles ?? 0} bottle(s) = ${maxAllowedToOrder} bottles (stock: ${currentStock}/${maxStock})`
-              : t`Max you can order: ${maxAllowedToOrder} units (stock: ${currentStock}/${maxStock})`
-            : t`Enter whole cases (e.g. 4) or Cases.Bottles (e.g. 4.5 = 4 cases, 5 bottles)`,
-        disabled: isAlreadyOverMax,
+          ? <Text c='orange' size='xs' style={{ fontWeight: 600 }}>{t`Warning: Stock already at/over maximum (${currentStock}/${maxStock}). Suggested order qty: 0.`}</Text>
+          : quantityClamped
+            ? <Text c='orange' size='xs' style={{ fontWeight: 600 }}>{t`Warning: Exceeds suggested maximum order qty: ${suggestedOrderCases ?? 0} case(s) + ${suggestedOrderBottles ?? 0} bottle(s) = ${maxAllowedToOrder} bottles (stock: ${currentStock}/${maxStock})`}</Text>
+            : maxStock > 0 && maxAllowedToOrder !== Infinity
+              ? packaging > 1
+                ? t`Suggested max to order: ${suggestedOrderCases ?? 0} case(s) + ${suggestedOrderBottles ?? 0} bottle(s) = ${maxAllowedToOrder} bottles (stock: ${currentStock}/${maxStock})`
+                : t`Suggested max to order: ${maxAllowedToOrder} units (stock: ${currentStock}/${maxStock})`
+              : t`Enter whole cases (e.g. 4) or Cases.Bottles (e.g. 4.5 = 4 cases, 5 bottles)`,
+        disabled: false,
         onValueChange: (value) => {
           const valStr = (value ?? '').toString().trim();
           if (!valStr) return;
@@ -226,12 +240,14 @@ export function usePurchaseOrderLineItemFields({
       },
       quantity: {
         value: quantity,
-        disabled: isAlreadyOverMax,
+        disabled: false,
         description: isAlreadyOverMax
-          ? t`Stock already at/over maximum (${currentStock}/${maxStock}). Cannot order more.`
-          : maxStock > 0 && maxAllowedToOrder !== Infinity
-            ? t`You can order at most ${maxAllowedToOrder} more units`
-            : undefined,
+          ? <Text c='orange' size='xs' style={{ fontWeight: 600 }}>{t`Warning: Stock already at/over maximum (${currentStock}/${maxStock}).`}</Text>
+          : quantityClamped
+            ? <Text c='orange' size='xs' style={{ fontWeight: 600 }}>{t`Warning: Exceeds suggested maximum order limit (${maxAllowedToOrder} units).`}</Text>
+            : maxStock > 0 && maxAllowedToOrder !== Infinity
+              ? t`Suggested max to order: ${maxAllowedToOrder} units (stock: ${currentStock}/${maxStock})`
+              : undefined,
         onValueChange: (value) => {
           const clamped = clampToMax(Number(value));
           setQuantity(clamped);

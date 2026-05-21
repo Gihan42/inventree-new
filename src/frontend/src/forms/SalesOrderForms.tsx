@@ -737,3 +737,29 @@ export function useSalesOrderAllocationFields({
     };
   }, [orderId, shipment, shipmentId]);
 }
+
+export function useSalesOrderAllocationReturnQtyFields({
+  customerId
+}: {
+  customerId?: number;
+} = {}): ApiFormFieldSet {
+  return useMemo(() => {
+    return {
+      return_qty: {
+        field_type: 'integer',
+        label: t`Returned Quantity`,
+        description: t`Specify the quantity returned by the shop`,
+        required: true
+      },
+      return_order: {
+        field_type: 'related field',
+        api_url: apiUrl(ApiEndpoints.return_order_list),
+        model: ModelType.returnorder,
+        label: t`Return Order`,
+        description: t`Select return order to link to this allocation`,
+        required: false,
+        filters: customerId ? { customer: customerId } : {}
+      }
+    };
+  }, [customerId]);
+}
