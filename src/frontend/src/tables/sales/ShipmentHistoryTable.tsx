@@ -5,6 +5,7 @@ import { Anchor, Badge } from '@mantine/core';
 
 import { ApiEndpoints } from '@lib/enums/ApiEndpoints';
 import { ModelType } from '@lib/enums/ModelType';
+import { UserRoles } from '@lib/enums/Roles';
 import { apiUrl } from '@lib/functions/Api';
 import useTable from '@lib/hooks/UseTable';
 import type { TableColumn } from '@lib/types/Tables';
@@ -13,6 +14,7 @@ import { formatDate } from '../../defaults/formatters';
 import { getDetailUrl } from '@lib/functions/Navigation';
 import { useSalesOrderAllocationReturnQtyFields } from '../../forms/SalesOrderForms';
 import { useEditApiFormModal } from '../../hooks/UseForm';
+import { useUserState } from '../../states/UserState';
 import { InvenTreeTable } from '../InvenTreeTable';
 import { PartColumn, DateColumn } from '../ColumnRenderers';
 import { type RowAction } from '@lib/components/RowActions';
@@ -27,6 +29,9 @@ export default function ShipmentHistoryTable({
   const table = useTable(
     !!shipmentId ? `shipment-history-${shipmentId}` : 'shipment-history-global'
   );
+
+  const user = useUserState();
+  const canUpdateReturnQty = user.hasChangeRole(UserRoles.return_order);
 
   const [selectedAllocation, setSelectedAllocation] = useState<any>({});
   const [shouldOpenModal, setShouldOpenModal] = useState<boolean>(false);
@@ -257,8 +262,11 @@ export default function ShipmentHistoryTable({
       return [
         {
           title: t`Update Return Qty`,
-          tooltip: t`Update the quantity returned by the shop`,
+          tooltip: canUpdateReturnQty
+            ? t`Update the quantity returned by the shop`
+            : t`You do not have permission to update return quantities`,
           icon: <IconEdit />,
+          hidden: !canUpdateReturnQty,
           onClick: () => {
             setSelectedAllocation(record);
             setShouldOpenModal(true);
@@ -266,7 +274,7 @@ export default function ShipmentHistoryTable({
         }
       ];
     },
-    []
+    [canUpdateReturnQty]
   );
 
   return (
