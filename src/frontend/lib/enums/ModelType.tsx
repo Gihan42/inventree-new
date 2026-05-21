@@ -22,6 +22,7 @@ export enum ModelType {
   purchaseorderlineitem = 'purchaseorderlineitem',
   salesorder = 'salesorder',
   salesordershipment = 'salesordershipment',
+  salesordershipmentshop = 'salesordershipmentshop',
   returnorder = 'returnorder',
   returnorderlineitem = 'returnorderlineitem',
   importsession = 'importsession',

@@ -1385,6 +1385,24 @@ class SalesOrderLineItemSerializer(
         return obj.quantity
 
 
+class ShipmentShopSerializer(InvenTreeModelSerializer):
+    """Serializer for the ShipmentShop model."""
+
+    class Meta:
+        """Metaclass options."""
+
+        model = order.models.ShipmentShop
+        fields = [
+            'pk',
+            'shipment',
+            'name',
+            'address',
+            'contact_name',
+            'contact_phone',
+            'notes',
+        ]
+
+
 @register_importer()
 class SalesOrderShipmentSerializer(
     DataImportExportSerializerMixin,
@@ -1419,6 +1437,7 @@ class SalesOrderShipmentSerializer(
             'customer_detail',
             'order_detail',
             'shipment_address_detail',
+            'shops_count',
         ]
 
     @staticmethod
@@ -1426,6 +1445,7 @@ class SalesOrderShipmentSerializer(
         """Annotate the queryset with extra information."""
         queryset = queryset.annotate(allocated_items=SubqueryCount('allocations'))
         queryset = queryset.annotate(return_orders_count=SubqueryCount('return_orders'))
+        queryset = queryset.annotate(shops_count=SubqueryCount('shops'))
 
         return queryset
 
@@ -1434,6 +1454,9 @@ class SalesOrderShipmentSerializer(
     )
     return_orders_count = serializers.IntegerField(
         read_only=True, allow_null=True, label=_('Return Orders')
+    )
+    shops_count = serializers.IntegerField(
+        read_only=True, allow_null=True, label=_('Shops')
     )
 
     checked_by_detail = OptionalField(
@@ -1510,6 +1533,7 @@ class SalesOrderAllocationSerializer(
             'item',
             'quantity',
             'shipment',
+            'shop',
             # Annotated read-only fields
             'line',
             'part',
@@ -1523,6 +1547,7 @@ class SalesOrderAllocationSerializer(
             'customer_detail',
             'location_detail',
             'shipment_detail',
+            'shop_detail',
         ]
         read_only_fields = ['line', '']
 
@@ -1603,6 +1628,178 @@ class SalesOrderAllocationSerializer(
         default_include=True,
         prefetch_fields=['shipment'],
     )
+
+    shop_detail = OptionalField(
+        serializer_class=ShipmentShopSerializer,
+        serializer_kwargs={
+            'source': 'shop',
+            'many': False,
+            'read_only': True,
+            'allow_null': True,
+        },
+        default_include=True,
+    )
+
+    def update(self, instance, validated_data):
+        """Custom update to support splitting allocations across multiple shops."""
+        # Fetch the original, unmutated instance from the database before validated_data was applied by run_validation
+        original_instance = self.Meta.model.objects.get(pk=instance.pk)
+
+        from decimal import Decimal
+        old_qty = Decimal(str(original_instance.quantity))
+        old_shop = original_instance.shop
+
+        new_qty = Decimal(str(validated_data.get('quantity', old_qty)))
+        has_shop = 'shop' in validated_data
+        new_shop = validated_data['shop'] if has_shop else old_shop
+
+        if new_qty == old_qty and new_shop == old_shop:
+            return super().update(instance, validated_data)
+
+        with transaction.atomic():
+            # Scenario A: Changing quantity of an already assigned allocation within same shop
+            if old_shop is not None and new_shop == old_shop:
+                if new_qty < old_qty:
+                    diff = old_qty - new_qty
+                    # Try to find an existing unassigned allocation to merge into
+                    unassigned = order.models.SalesOrderAllocation.objects.filter(
+                        line=instance.line,
+                        shipment=instance.shipment,
+                        item=instance.item,
+                        shop=None
+                    ).first()
+                    if unassigned:
+                        unassigned.quantity += diff
+                        unassigned.save()
+                    else:
+                        order.models.SalesOrderAllocation.objects.create(
+                            line=instance.line,
+                            shipment=instance.shipment,
+                            item=instance.item,
+                            quantity=diff,
+                            shop=None
+                        )
+                    instance.quantity = new_qty
+                    instance.save()
+                elif new_qty > old_qty:
+                    diff = new_qty - old_qty
+                    unassigned_list = order.models.SalesOrderAllocation.objects.filter(
+                        line=instance.line,
+                        shipment=instance.shipment,
+                        item=instance.item,
+                        shop=None
+                    ).order_by('id')
+
+                    total_available = sum(u.quantity for u in unassigned_list)
+                    if total_available < diff:
+                        raise ValidationError({
+                            'quantity': f'Not enough unassigned stock available (only {total_available} available)'
+                        })
+
+                    pulled = 0
+                    for u in unassigned_list:
+                        needed = diff - pulled
+                        if u.quantity <= needed:
+                            pulled += u.quantity
+                            u.delete()
+                        else:
+                            u.quantity -= needed
+                            u.save()
+                            pulled += needed
+                        if pulled >= diff:
+                            break
+
+                    instance.quantity = new_qty
+                    instance.save()
+
+            # Scenario B: Assigning from unassigned to a shop
+            elif old_shop is None and new_shop is not None:
+                if new_qty < old_qty:
+                    diff = old_qty - new_qty
+                    order.models.SalesOrderAllocation.objects.create(
+                        line=instance.line,
+                        shipment=instance.shipment,
+                        item=instance.item,
+                        quantity=diff,
+                        shop=None
+                    )
+                    instance.quantity = new_qty
+                    instance.shop = new_shop
+                    instance.save()
+                else:
+                    instance.shop = new_shop
+                    instance.quantity = new_qty
+                    instance.save()
+
+            # Scenario C: Moving from one shop to another
+            elif old_shop is not None and new_shop is not None and old_shop != new_shop:
+                if new_qty < old_qty:
+                    diff = old_qty - new_qty
+                    unassigned = order.models.SalesOrderAllocation.objects.filter(
+                        line=instance.line,
+                        shipment=instance.shipment,
+                        item=instance.item,
+                        shop=None
+                    ).first()
+                    if unassigned:
+                        unassigned.quantity += diff
+                        unassigned.save()
+                    else:
+                        order.models.SalesOrderAllocation.objects.create(
+                            line=instance.line,
+                            shipment=instance.shipment,
+                            item=instance.item,
+                            quantity=diff,
+                            shop=None
+                        )
+                    instance.shop = new_shop
+                    instance.quantity = new_qty
+                    instance.save()
+                elif new_qty > old_qty:
+                    diff = new_qty - old_qty
+                    unassigned_list = order.models.SalesOrderAllocation.objects.filter(
+                        line=instance.line,
+                        shipment=instance.shipment,
+                        item=instance.item,
+                        shop=None
+                    ).order_by('id')
+
+                    total_available = sum(u.quantity for u in unassigned_list)
+                    if total_available < diff:
+                        raise ValidationError({
+                            'quantity': f'Not enough unassigned stock available (only {total_available} available)'
+                        })
+
+                    pulled = 0
+                    for u in unassigned_list:
+                        needed = diff - pulled
+                        if u.quantity <= needed:
+                            pulled += u.quantity
+                            u.delete()
+                        else:
+                            u.quantity -= needed
+                            u.save()
+                            pulled += needed
+                        if pulled >= diff:
+                            break
+                    instance.shop = new_shop
+                    instance.quantity = new_qty
+                    instance.save()
+                else:
+                    instance.shop = new_shop
+                    instance.save()
+
+            # Scenario D: Unassigning from a shop (new_shop is None)
+            elif old_shop is not None and new_shop is None:
+                instance.shop = None
+                instance.quantity = new_qty
+                instance.save()
+
+            else:
+                return super().update(instance, validated_data)
+
+        return instance
+
 
 
 class SalesOrderShipmentCompleteSerializer(serializers.ModelSerializer):

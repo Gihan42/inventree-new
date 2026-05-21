@@ -94,6 +94,11 @@ export default function SalesOrderAllocationTable({
         label: t`Assigned to Shipment`,
         description: t`Show allocations assigned to a shipment`
       },
+      {
+        name: 'assigned_to_shop',
+        label: t`Assigned to Shop`,
+        description: t`Show allocations assigned to a shop`
+      },
       StockLocationFilter()
     ];
 
@@ -177,6 +182,15 @@ export default function SalesOrderAllocationTable({
         }
       },
       {
+        accessor: 'shop_detail.name',
+        title: t`Shop`,
+        switchable: true,
+        sortable: false,
+        render: (record: any) => {
+          return record.shop_detail?.name ?? t`No shop`;
+        }
+      },
+      {
         accessor: 'shipment_date',
         title: t`Shipment Date`,
         switchable: true,
@@ -200,7 +214,8 @@ export default function SalesOrderAllocationTable({
 
   const editAllocationFields = useSalesOrderAllocationFields({
     orderId: orderId,
-    shipment: selectedShipment
+    shipment: selectedShipment,
+    shipmentId: shipmentId || selectedShipment
   });
 
   const editAllocation = useEditApiFormModal({

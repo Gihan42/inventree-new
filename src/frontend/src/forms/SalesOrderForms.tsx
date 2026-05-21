@@ -11,6 +11,8 @@ import {
 } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import { api } from '../App';
+
 import { ApiEndpoints } from '@lib/enums/ApiEndpoints';
 import { ModelType } from '@lib/enums/ModelType';
 import RemoveRowButton from '../components/buttons/RemoveRowButton';
@@ -614,14 +616,102 @@ export function useSalesOrderShipmentCompleteFields({
   }, [shipmentId]);
 }
 
+export function useShipmentShopFields({
+  shipmentId,
+  isEdit
+}: {
+  shipmentId?: number;
+  isEdit?: boolean;
+}): ApiFormFieldSet {
+  const [allShops, setAllShops] = useState<any[]>([]);
+  const [selectedShop, setSelectedShop] = useState<any>(null);
+
+  useEffect(() => {
+    if (isEdit) return;
+
+    api.get(apiUrl(ApiEndpoints.sales_order_shipment_shop_list))
+      .then((response) => {
+        if (response.data && Array.isArray(response.data)) {
+          // Keep only unique shops by name
+          const uniqueShops: any[] = [];
+          const seenNames = new Set<string>();
+          for (const shop of response.data) {
+            const nameLower = (shop.name || '').trim().toLowerCase();
+            if (nameLower && !seenNames.has(nameLower)) {
+              seenNames.add(nameLower);
+              uniqueShops.push(shop);
+            }
+          }
+          setAllShops(uniqueShops);
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching shops:', err);
+      });
+  }, [isEdit]);
+
+  return useMemo(() => {
+    const fields: ApiFormFieldSet = {};
+
+    if (!isEdit) {
+      fields.existing_shop = {
+        field_type: 'choice',
+        label: t`Copy from Existing Shop`,
+        description: t`Optional: Select an existing shop to auto-fill details`,
+        required: false,
+        exclude: true,
+        choices: allShops.map((shop) => ({
+          value: shop.pk.toString(),
+          display_name: `${shop.name} (${shop.address || 'No Address'})`
+        })),
+        onValueChange: (val: any) => {
+          if (!val) {
+            setSelectedShop(null);
+            return;
+          }
+          const found = allShops.find((s) => s.pk.toString() === val.toString());
+          if (found) {
+            setSelectedShop(found);
+          }
+        }
+      };
+    }
+
+    fields.shipment = {
+      value: shipmentId,
+      hidden: true
+    };
+    fields.name = {
+      value: selectedShop ? selectedShop.name : undefined
+    };
+    fields.address = {
+      value: selectedShop ? selectedShop.address : undefined
+    };
+    fields.contact_name = {
+      value: selectedShop ? selectedShop.contact_name : undefined
+    };
+    fields.contact_phone = {
+      value: selectedShop ? selectedShop.contact_phone : undefined
+    };
+    fields.notes = {
+      value: selectedShop ? selectedShop.notes : undefined
+    };
+
+    return fields;
+  }, [shipmentId, isEdit, allShops, selectedShop]);
+}
+
 export function useSalesOrderAllocationFields({
   orderId,
-  shipment
+  shipment,
+  shipmentId
 }: {
   orderId?: number;
-  shipment: any;
+  shipment?: any;
+  shipmentId?: number;
 }): ApiFormFieldSet {
   return useMemo(() => {
+    const finalShipmentId = shipmentId || shipment?.pk;
     return {
       item: {
         // Cannot change item, but display for reference
@@ -637,7 +727,13 @@ export function useSalesOrderAllocationFields({
           order: orderId,
           shipped: false
         }
+      },
+      shop: {
+        hidden: !finalShipmentId,
+        filters: {
+          shipment: finalShipmentId
+        }
       }
     };
-  }, [orderId, shipment]);
+  }, [orderId, shipment, shipmentId]);
 }

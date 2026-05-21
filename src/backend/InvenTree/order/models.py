@@ -2656,6 +2656,16 @@ class SalesOrderAllocation(models.Model):
         help_text=_('Sales order shipment reference'),
     )
 
+    shop = models.ForeignKey(
+        'order.ShipmentShop',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='allocations',
+        verbose_name=_('Shop'),
+        help_text=_('Assign this allocation to a specific shop within the shipment'),
+    )
+
     item = models.ForeignKey(
         'stock.StockItem',
         on_delete=models.CASCADE,
@@ -2708,6 +2718,82 @@ class SalesOrderAllocation(models.Model):
         # (It may have changed if the stock was split)
         self.item = item
         self.save()
+
+
+class ShipmentShop(InvenTree.models.InvenTreeModel):
+    """Represents a shop / delivery destination within a SalesOrderShipment.
+
+    A single shipment may deliver to multiple shops (retail locations).
+    Each shop has a name, optional address, and optional contact info.
+    SalesOrderAllocation objects can be assigned to a specific shop.
+
+    Attributes:
+        shipment: Reference to the parent SalesOrderShipment
+        name: Name of the shop / destination
+        address: Optional address text
+        contact_name: Optional contact person name
+        contact_phone: Optional contact phone number
+        notes: Optional notes
+    """
+
+    class Meta:
+        """Model meta options."""
+
+        verbose_name = _('Shipment Shop')
+        unique_together = ['shipment', 'name']
+
+    @staticmethod
+    def get_api_url():
+        """Return the API URL associated with the ShipmentShop model."""
+        return reverse('api-so-shipment-shop-list')
+
+    def __str__(self):
+        """Return string representation of this ShipmentShop."""
+        return f'{self.shipment} - {self.name}'
+
+    shipment = models.ForeignKey(
+        SalesOrderShipment,
+        on_delete=models.CASCADE,
+        related_name='shops',
+        verbose_name=_('Shipment'),
+        help_text=_('Sales order shipment'),
+    )
+
+    name = models.CharField(
+        max_length=250,
+        verbose_name=_('Shop Name'),
+        help_text=_('Name of the shop or delivery destination'),
+    )
+
+    address = models.TextField(
+        blank=True,
+        default='',
+        verbose_name=_('Address'),
+        help_text=_('Address of the shop'),
+    )
+
+    contact_name = models.CharField(
+        max_length=250,
+        blank=True,
+        default='',
+        verbose_name=_('Contact Name'),
+        help_text=_('Contact person at this shop'),
+    )
+
+    contact_phone = models.CharField(
+        max_length=100,
+        blank=True,
+        default='',
+        verbose_name=_('Contact Phone'),
+        help_text=_('Contact phone number'),
+    )
+
+    notes = models.TextField(
+        blank=True,
+        default='',
+        verbose_name=_('Notes'),
+        help_text=_('Additional notes for this shop'),
+    )
 
 
 class ReturnOrder(TotalPriceMixin, Order):

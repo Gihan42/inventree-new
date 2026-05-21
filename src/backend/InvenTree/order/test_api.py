@@ -2892,3 +2892,212 @@ class ReturnOrderLineItemTests(InvenTreeAPITestCase):
 
         line = models.ReturnOrderLineItem.objects.get(pk=1)
         self.assertEqual(float(line.price.amount), 15.75)
+
+
+class ShipmentShopAPITest(InvenTreeAPITestCase):
+    """Unit tests for the SalesOrderShipmentShop API endpoints."""
+
+    fixtures = [
+        'category',
+        'part',
+        'company',
+        'location',
+        'supplier_part',
+        'stock',
+        'order',
+        'sales_order',
+    ]
+
+    roles = ['sales_order.add', 'sales_order.change', 'sales_order.view']
+
+    def test_shop_crud(self):
+        """Test listing, creating, retrieving, updating and deleting shops."""
+        # Grab a shipment from the fixtures
+        shipment = models.SalesOrderShipment.objects.first()
+        self.assertIsNotNone(shipment)
+
+        list_url = reverse('api-so-shipment-shop-list')
+
+        # 1. Create a shop
+        shop_data = {
+            'shipment': shipment.pk,
+            'name': 'Test Delivery Shop',
+            'address': '123 Test Street, Testville',
+            'contact_name': 'John Doe',
+            'contact_phone': '555-0199',
+            'notes': 'Deliver after 5 PM',
+        }
+
+        # Test creation
+        response = self.post(list_url, shop_data, expected_code=201)
+        shop_pk = response.data['pk']
+        self.assertEqual(response.data['name'], 'Test Delivery Shop')
+        self.assertEqual(response.data['shipment'], shipment.pk)
+
+        # 2. Retrieve / List shops
+        response = self.get(list_url, {'shipment': shipment.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['pk'], shop_pk)
+
+        # 3. Retrieve specific detail
+        detail_url = reverse('api-so-shipment-shop-detail', kwargs={'pk': shop_pk})
+        response = self.get(detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['name'], 'Test Delivery Shop')
+
+        # 4. Update the shop details
+        update_data = {
+            'name': 'Updated Delivery Shop',
+            'contact_name': 'Jane Doe',
+        }
+        response = self.patch(detail_url, update_data, expected_code=200)
+        self.assertEqual(response.data['name'], 'Updated Delivery Shop')
+        self.assertEqual(response.data['contact_name'], 'Jane Doe')
+
+        # 5. Delete the shop details
+        self.assignRole('sales_order.delete')
+        self.delete(detail_url, expected_code=204)
+
+        # Verify deletion
+        self.get(detail_url, expected_code=404)
+
+    def test_allocation_filtering_by_shop(self):
+        """Test that we can assign a shop to an allocation and filter allocations by shop."""
+        # Grab a shipment and order
+        shipment = models.SalesOrderShipment.objects.first()
+        order = shipment.order
+        part = Part.objects.first()
+        line = models.SalesOrderLineItem.objects.create(
+            order=order,
+            part=part,
+            quantity=10,
+        )
+        stock_item = StockItem.objects.create(
+            part=part,
+            quantity=100,
+            location=None
+        )
+
+        # Create a delivery shop
+        shop = models.ShipmentShop.objects.create(
+            shipment=shipment,
+            name='Shop ABC',
+            address='Street ABC',
+        )
+
+        # Create an allocation without a shop
+        allocation = models.SalesOrderAllocation.objects.create(
+            line=line,
+            shipment=shipment,
+            item=stock_item,
+            quantity=5,
+        )
+
+        # Verify allocation shop is empty
+        allocation_detail_url = reverse('api-so-allocation-detail', kwargs={'pk': allocation.pk})
+        response = self.get(allocation_detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data['shop'])
+        self.assertIsNone(response.data['shop_detail'])
+
+        # Assign shop to the allocation via api
+        response = self.patch(allocation_detail_url, {'shop': shop.pk}, expected_code=200)
+        self.assertEqual(response.data['shop'], shop.pk)
+        self.assertIsNotNone(response.data['shop_detail'])
+        self.assertEqual(response.data['shop_detail']['name'], 'Shop ABC')
+
+        # Test filtering allocations by shop
+        allocation_list_url = reverse('api-so-allocation-list')
+
+        # Filter: assigned_to_shop = True
+        response = self.get(allocation_list_url, {'assigned_to_shop': True})
+        self.assertEqual(response.status_code, 200)
+        self.assertGreaterEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['shop'], shop.pk)
+
+        # Filter: assigned_to_shop = False
+        response = self.get(allocation_list_url, {'assigned_to_shop': False})
+        self.assertEqual(response.status_code, 200)
+        # Should not include our allocation
+        self.assertNotIn(allocation.pk, [item['pk'] for item in response.data])
+
+        # Filter by specific shop pk
+        response = self.get(allocation_list_url, {'shop': shop.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['pk'], allocation.pk)
+
+    def test_allocation_split_and_edit(self):
+        """Test splitting and editing allocation quantities for shops."""
+        shipment = models.SalesOrderShipment.objects.first()
+        order = shipment.order
+        part = Part.objects.first()
+        line = models.SalesOrderLineItem.objects.create(
+            order=order,
+            part=part,
+            quantity=50,
+        )
+        stock_item = StockItem.objects.create(
+            part=part,
+            quantity=100,
+            location=None
+        )
+
+        shop1 = models.ShipmentShop.objects.create(
+            shipment=shipment,
+            name='Shop 1',
+            address='Address 1',
+        )
+
+        # 1. Create a larger allocation (quantity = 20)
+        allocation = models.SalesOrderAllocation.objects.create(
+            line=line,
+            shipment=shipment,
+            item=stock_item,
+            quantity=20,
+        )
+
+        allocation_detail_url = reverse('api-so-allocation-detail', kwargs={'pk': allocation.pk})
+
+        # 2. Assign partial quantity (15) to Shop 1
+        # This should split: original allocation becomes qty 15 and assigned to shop1,
+        # and a new allocation is created for the remaining unassigned qty 5.
+        response = self.patch(allocation_detail_url, {'shop': shop1.pk, 'quantity': 15}, expected_code=200)
+        self.assertEqual(response.data['shop'], shop1.pk)
+        self.assertEqual(response.data['quantity'], 15.0)
+
+        # Verify that a new unassigned allocation exists with quantity = 5
+        unassigned_allocations = models.SalesOrderAllocation.objects.filter(
+            line=line,
+            shipment=shipment,
+            item=stock_item,
+            shop=None
+        )
+        self.assertEqual(unassigned_allocations.count(), 1)
+        unassigned_alloc = unassigned_allocations.first()
+        self.assertEqual(unassigned_alloc.quantity, 5)
+
+        # 3. Edit the assigned allocation's quantity: decrease from 15 to 12
+        # This should return the 3 units back to the unassigned pool
+        response = self.patch(allocation_detail_url, {'quantity': 12}, expected_code=200)
+        self.assertEqual(response.data['quantity'], 12)
+        
+        # Verify unassigned pool now has 5 + 3 = 8
+        unassigned_alloc.refresh_from_db()
+        self.assertEqual(unassigned_alloc.quantity, 8)
+
+        # 4. Edit the assigned allocation's quantity: increase from 12 to 16
+        # This should pull 4 units from the unassigned pool
+        response = self.patch(allocation_detail_url, {'quantity': 16}, expected_code=200)
+        self.assertEqual(response.data['quantity'], 16)
+
+        # Verify unassigned pool now has 8 - 4 = 4
+        unassigned_alloc.refresh_from_db()
+        self.assertEqual(unassigned_alloc.quantity, 4)
+
+        # 5. Try to increase beyond available unassigned quantity (e.g. increase by 10 to 26, only 4 available)
+        # Should raise a validation error
+        self.patch(allocation_detail_url, {'quantity': 26}, expected_code=400)
+
+

@@ -187,6 +187,7 @@ export enum ApiEndpoints {
   sales_order_allocation_list = 'order/so-allocation/',
 
   sales_order_shipment_list = 'order/so/shipment/',
+  sales_order_shipment_shop_list = 'order/so/shipment/shop/',
   sales_order_shipment_complete = 'order/so/shipment/:id/ship/',
 
   return_order_list = 'order/ro/',

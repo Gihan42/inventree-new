@@ -191,6 +191,12 @@ export const ModelInformationDict: ModelDict = {
     supports_barcode: true,
     icon: 'shipment'
   },
+  salesordershipmentshop: {
+    label: () => t`Delivery Shop`,
+    label_multiple: () => t`Delivery Shops`,
+    api_endpoint: ApiEndpoints.sales_order_shipment_shop_list,
+    icon: 'building'
+  },
   returnorder: {
     label: () => t`Return Order`,
     label_multiple: () => t`Return Orders`,

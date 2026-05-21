@@ -1,17 +1,44 @@
 import { t } from '@lingui/core/macro';
-import { Grid, Skeleton, Stack, Text } from '@mantine/core';
+import {
+  Grid,
+  Skeleton,
+  Stack,
+  Text,
+  Card,
+  Badge,
+  Divider,
+  Paper,
+  SimpleGrid,
+  RingProgress,
+  Group,
+  Center,
+  Table,
+  Select,
+  Button,
+  Modal,
+  NumberInput,
+  ActionIcon
+} from '@mantine/core';
 import {
   IconBookmark,
   IconCircleCheck,
   IconCircleX,
-  IconInfoCircle
+  IconInfoCircle,
+  IconBuildingStore,
+  IconPackage,
+  IconAlertCircle,
+  IconTruckDelivery,
+  IconCheck,
+  IconX,
+  IconEdit
 } from '@tabler/icons-react';
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { ApiEndpoints } from '@lib/enums/ApiEndpoints';
 import { ModelType } from '@lib/enums/ModelType';
 import { UserRoles } from '@lib/enums/Roles';
+import { apiUrl } from '@lib/functions/Api';
 import { getDetailUrl } from '@lib/functions/Navigation';
 import AdminButton from '../../components/buttons/AdminButton';
 import PrimaryActionButton from '../../components/buttons/PrimaryActionButton';
@@ -53,6 +80,580 @@ import { useInstance } from '../../hooks/UseInstance';
 import { useUserState } from '../../states/UserState';
 import SalesOrderAllocationTable from '../../tables/sales/SalesOrderAllocationTable';
 import { ReturnOrderTable } from '../../tables/sales/ReturnOrderTable';
+import ShipmentShopTable from '../../tables/sales/ShipmentShopTable';
+import { api } from '../../App';
+
+export function ShipmentDeliveryBreakdown({
+  shipmentId,
+  isPending
+}: Readonly<{
+  shipmentId: number;
+  isPending: boolean;
+}>) {
+  const [shops, setShops] = useState<any[]>([]);
+  const [allocations, setAllocations] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const [assigningId, setAssigningId] = useState<number | null>(null);
+
+  // selectedShops handles the shop select dropdown in the unassigned list
+  const [selectedShops, setSelectedShops] = useState<Record<number, string>>({});
+
+  // assigningQuantities handles the split quantity NumberInput in the unassigned list
+  const [assigningQuantities, setAssigningQuantities] = useState<Record<number, number>>({});
+
+  // inline edit state
+  const [editingAllocationId, setEditingAllocationId] = useState<number | null>(null);
+  const [editingQty, setEditingQty] = useState<number>(0);
+
+  const [shopsModalOpen, setShopsModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+
+    Promise.all([
+      api.get(apiUrl(ApiEndpoints.sales_order_shipment_shop_list), {
+        params: { shipment: shipmentId }
+      }),
+      api.get(apiUrl(ApiEndpoints.sales_order_allocation_list), {
+        params: {
+          shipment: shipmentId,
+          part_detail: true,
+          item_detail: true
+        }
+      })
+    ])
+      .then(([shopsRes, allocationsRes]) => {
+        if (!active) return;
+        setShops(shopsRes.data || []);
+        setAllocations(allocationsRes.data || []);
+
+        // Initialize assigningQuantities with current quantity of allocation
+        const initialQuantities: Record<number, number> = {};
+        if (allocationsRes.data) {
+          allocationsRes.data.forEach((alloc: any) => {
+            initialQuantities[alloc.pk] = alloc.quantity;
+          });
+        }
+        setAssigningQuantities(initialQuantities);
+      })
+      .catch((err) => {
+        console.error(err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [shipmentId, refreshCount]);
+
+  const getMaxQtyForEdit = (alloc: any) => {
+    // Find unassigned allocations of same line, shipment and item
+    const unassignedSameItem = allocations.filter(
+      (a) => !a.shop && a.line === alloc.line && a.item === alloc.item
+    );
+    const unassignedTotal = unassignedSameItem.reduce((sum, a) => sum + (a.quantity || 0), 0);
+    return (alloc.quantity || 0) + unassignedTotal;
+  };
+
+  const handleAssign = (allocationId: number, shopIdStr: string) => {
+    const shopId = Number(shopIdStr);
+    const qty = assigningQuantities[allocationId];
+    if (!qty || qty <= 0) return;
+
+    setAssigningId(allocationId);
+    api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, allocationId), {
+      shop: shopId,
+      quantity: qty
+    })
+      .then(() => {
+        setRefreshCount((prev) => prev + 1);
+        // Clear shop select selection
+        setSelectedShops((prev) => {
+          const next = { ...prev };
+          delete next[allocationId];
+          return next;
+        });
+      })
+      .catch((err) => {
+        console.error(err);
+      })
+      .finally(() => {
+        setAssigningId(null);
+      });
+  };
+
+  const handleUnassign = (allocationId: number) => {
+    setAssigningId(allocationId);
+    api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, allocationId), {
+      shop: null
+    })
+      .then(() => {
+        setRefreshCount((prev) => prev + 1);
+      })
+      .catch((err) => {
+        console.error(err);
+      })
+      .finally(() => {
+        setAssigningId(null);
+      });
+  };
+
+  const handleUpdateQty = (allocationId: number, newQty: number) => {
+    if (newQty <= 0) return;
+
+    setAssigningId(allocationId);
+    api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, allocationId), {
+      quantity: newQty
+    })
+      .then(() => {
+        setRefreshCount((prev) => prev + 1);
+        setEditingAllocationId(null);
+      })
+      .catch((err) => {
+        console.error(err);
+      })
+      .finally(() => {
+        setAssigningId(null);
+      });
+  };
+
+  if (loading) {
+    return <Skeleton height={200} radius="md" animate />;
+  }
+
+  // Calculate statistics
+  const totalAllocationsQty = allocations.reduce((acc, a) => acc + (a.quantity || 0), 0);
+  const assignedAllocationsQty = allocations
+    .filter((a) => !!a.shop)
+    .reduce((acc, a) => acc + (a.quantity || 0), 0);
+  const unassignedAllocations = allocations.filter((a) => !a.shop);
+  const unassignedAllocationsQty = unassignedAllocations.reduce(
+    (acc, a) => acc + (a.quantity || 0),
+    0
+  );
+  
+  const progressPercent =
+    totalAllocationsQty > 0
+      ? Math.round((assignedAllocationsQty / totalAllocationsQty) * 100)
+      : 0;
+
+  // Group allocations by shop pk
+  const shopAllocationsMap = new Map<number, any[]>();
+  for (const shop of shops) {
+    shopAllocationsMap.set(shop.pk, []);
+  }
+  for (const alloc of allocations) {
+    if (alloc.shop) {
+      const list = shopAllocationsMap.get(alloc.shop) || [];
+      list.push(alloc);
+      shopAllocationsMap.set(alloc.shop, list);
+    }
+  }
+
+  return (
+    <>
+      <Modal
+        opened={shopsModalOpen}
+        onClose={() => {
+          setShopsModalOpen(false);
+          setRefreshCount((prev) => prev + 1);
+        }}
+        title={t`Manage Delivery Shops`}
+        size="75%"
+      >
+        <ShipmentShopTable shipmentId={shipmentId} allowEdit={isPending} />
+      </Modal>
+
+      <Stack gap="lg">
+        <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg">
+          {/* Progress Card */}
+          <Card
+            shadow="sm"
+            padding="lg"
+            radius="md"
+            withBorder
+            style={{
+              background: 'linear-gradient(135deg, rgba(26, 36, 43, 0.95) 0%, rgba(13, 20, 24, 0.95) 100%)',
+              color: '#fff',
+              border: '1px solid rgba(255, 255, 255, 0.05)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              alignItems: 'center',
+              minHeight: '260px'
+            }}
+          >
+            <Text size="md" fw={600} c="dimmed" mb="md" style={{ color: 'rgba(255, 255, 255, 0.7)' }}>
+              {t`Delivery Progress`}
+            </Text>
+            <RingProgress
+              size={160}
+              roundCaps
+              thickness={14}
+              sections={[{ value: progressPercent, color: '#38d9a9' }]}
+              label={
+                <Center>
+                  <Stack gap={0} align="center">
+                    <Text fw={700} size="xl" style={{ color: '#fff' }}>
+                      {progressPercent}%
+                    </Text>
+                    <Text size="xs" style={{ color: 'rgba(255, 255, 255, 0.5)' }}>
+                      {t`Assigned`}
+                    </Text>
+                  </Stack>
+                </Center>
+              }
+            />
+            <Group justify="space-between" mt="md" style={{ width: '100%' }}>
+              <Stack gap={2} align="center">
+                <Text size="xs" c="dimmed" style={{ color: 'rgba(255, 255, 255, 0.5)' }}>{t`Total Items`}</Text>
+                <Text fw={600} size="sm">{totalAllocationsQty}</Text>
+              </Stack>
+              <Stack gap={2} align="center">
+                <Text size="xs" style={{ color: '#38d9a9' }}>{t`Assigned`}</Text>
+                <Text fw={600} size="sm" style={{ color: '#38d9a9' }}>{assignedAllocationsQty}</Text>
+              </Stack>
+              <Stack gap={2} align="center">
+                <Text size="xs" style={{ color: '#ffc078' }}>{t`Unassigned`}</Text>
+                <Text fw={600} size="sm" style={{ color: '#ffc078' }}>{unassignedAllocationsQty}</Text>
+              </Stack>
+            </Group>
+          </Card>
+
+          {/* Shops Card Breakdown */}
+          <Card
+            shadow="sm"
+            padding="lg"
+            radius="md"
+            withBorder
+            style={{
+              gridColumn: 'span 2',
+              background: 'rgba(255, 255, 255, 0.02)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px'
+            }}
+          >
+            <Group justify="space-between" align="center" style={{ width: '100%' }}>
+              <Text size="lg" fw={700} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <IconBuildingStore size={22} style={{ color: '#4dabf7' }} />
+                {t`Shop Assignments`}
+              </Text>
+              <Button
+                size="xs"
+                variant="outline"
+                leftSection={<IconBuildingStore size={14} />}
+                onClick={() => setShopsModalOpen(true)}
+              >
+                {t`Manage Shops`}
+              </Button>
+            </Group>
+            <Divider />
+            
+            {shops.length === 0 ? (
+              <Center style={{ flexGrow: 1, padding: '24px' }}>
+                <Stack align="center" gap="xs">
+                  <IconBuildingStore size={40} style={{ opacity: 0.4 }} />
+                  <Text size="sm" c="dimmed">{t`No delivery shops registered for this shipment.`}</Text>
+                  {isPending && (
+                    <Button
+                      size="xs"
+                      variant="light"
+                      onClick={() => setShopsModalOpen(true)}
+                      mt="xs"
+                    >
+                      {t`Add/Manage Shops`}
+                    </Button>
+                  )}
+                </Stack>
+              </Center>
+          ) : (
+            <Stack gap="md" style={{ overflowY: 'auto', maxHeight: '400px' }}>
+              {shops.map((shop) => {
+                const assigned = shopAllocationsMap.get(shop.pk) || [];
+                const assignedQty = assigned.reduce((acc, a) => acc + (a.quantity || 0), 0);
+
+                return (
+                  <Paper
+                    key={shop.pk}
+                    withBorder
+                    p="md"
+                    radius="md"
+                    style={{
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <Group justify="space-between" mb="xs" align="flex-start">
+                      <Stack gap={4}>
+                        <Group gap="xs">
+                          <Text fw={600} size="md">{shop.name}</Text>
+                          <Badge color="blue" variant="light">{assigned.length} {t`allocations`}</Badge>
+                          <Badge color="teal" variant="light">{assignedQty} {t`items`}</Badge>
+                        </Group>
+                        <Text size="xs" c="dimmed">{shop.address}</Text>
+                        {shop.contact_name && (
+                          <Text size="xs" c="dimmed">
+                            {t`Contact`}: {shop.contact_name} ({shop.contact_phone})
+                          </Text>
+                        )}
+                      </Stack>
+                    </Group>
+
+                    {assigned.length === 0 ? (
+                      <Text size="xs" c="dimmed" fs="italic" mt="xs">
+                        {t`No items assigned to this shop yet.`}
+                      </Text>
+                    ) : (
+                      <Table mt="sm" verticalSpacing="xs" striped highlightOnHover>
+                        <Table.Thead>
+                          <Table.Tr>
+                            <Table.Th style={{ fontSize: '11px' }}>{t`Part`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px' }}>{t`Serial/Batch`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Quantity`}</Table.Th>
+                            {isPending && <Table.Th style={{ width: '80px' }} />}
+                          </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                          {assigned.map((alloc) => (
+                            <Table.Tr key={alloc.pk}>
+                              <Table.Td style={{ fontSize: '12px' }}>
+                                <Text fw={500} size="xs">
+                                  {alloc.part_detail?.name || t`Unknown Part`}
+                                </Text>
+                                {alloc.part_detail?.IPN && (
+                                  <Text size="10px" c="dimmed">
+                                    IPN: {alloc.part_detail.IPN}
+                                  </Text>
+                                )}
+                              </Table.Td>
+                              <Table.Td style={{ fontSize: '12px' }}>
+                                {alloc.serial ? (
+                                  <Badge size="xs" variant="outline" color="blue">
+                                    #{alloc.serial}
+                                  </Badge>
+                                ) : alloc.item_detail?.batch ? (
+                                  <Badge size="xs" variant="outline" color="gray">
+                                    Batch: {alloc.item_detail.batch}
+                                  </Badge>
+                                ) : (
+                                  <Text size="xs" c="dimmed">---</Text>
+                                )}
+                              </Table.Td>
+                              <Table.Td style={{ fontSize: '12px', textAlign: 'right' }}>
+                                {editingAllocationId === alloc.pk ? (
+                                  <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
+                                    <NumberInput
+                                      value={editingQty}
+                                      onChange={(val) => setEditingQty(Number(val))}
+                                      min={0.01}
+                                      max={getMaxQtyForEdit(alloc)}
+                                      step={1}
+                                      size="xs"
+                                      style={{ width: '80px' }}
+                                    />
+                                    <ActionIcon
+                                      size="xs"
+                                      color="green"
+                                      variant="subtle"
+                                      onClick={() => handleUpdateQty(alloc.pk, editingQty)}
+                                    >
+                                      <IconCheck size={14} />
+                                    </ActionIcon>
+                                    <ActionIcon
+                                      size="xs"
+                                      color="red"
+                                      variant="subtle"
+                                      onClick={() => setEditingAllocationId(null)}
+                                    >
+                                      <IconX size={14} />
+                                    </ActionIcon>
+                                  </Group>
+                                ) : (
+                                  <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
+                                    <Text fw={600}>{alloc.quantity}</Text>
+                                    {isPending && (
+                                      <ActionIcon
+                                        size="xs"
+                                        variant="subtle"
+                                        color="blue"
+                                        onClick={() => {
+                                          setEditingAllocationId(alloc.pk);
+                                          setEditingQty(alloc.quantity);
+                                        }}
+                                      >
+                                        <IconEdit size={14} />
+                                      </ActionIcon>
+                                    )}
+                                  </Group>
+                                )}
+                              </Table.Td>
+                              {isPending && (
+                                <Table.Td style={{ textAlign: 'right' }}>
+                                  <Button
+                                    size="xs"
+                                    variant="subtle"
+                                    color="red"
+                                    loading={assigningId === alloc.pk}
+                                    onClick={() => handleUnassign(alloc.pk)}
+                                  >
+                                    {t`Unassign`}
+                                  </Button>
+                                </Table.Td>
+                              )}
+                            </Table.Tr>
+                          ))}
+                        </Table.Tbody>
+                      </Table>
+                    )}
+                  </Paper>
+                );
+              })}
+            </Stack>
+          )}
+        </Card>
+      </SimpleGrid>
+
+      {/* Unassigned Stock Items Panel */}
+      {unassignedAllocations.length > 0 ? (
+        <Card
+          shadow="sm"
+          padding="lg"
+          radius="md"
+          style={{
+            border: '1px solid #ffd8a8',
+            background: 'rgba(255, 192, 120, 0.05)'
+          }}
+        >
+          <Group gap="sm" mb="sm">
+            <IconAlertCircle size={24} style={{ color: '#f76707' }} />
+            <div>
+              <Text fw={600} size="md" style={{ color: '#d9480f' }}>
+                {t`Unassigned Stock Items`} ({unassignedAllocations.length})
+              </Text>
+              <Text size="xs" c="dimmed">
+                {t`These allocated stock items have not yet been assigned to a delivery shop.`}
+              </Text>
+            </div>
+          </Group>
+          
+          <Table verticalSpacing="xs" striped highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th style={{ fontSize: '12px' }}>{t`Part`}</Table.Th>
+                <Table.Th style={{ fontSize: '12px' }}>{t`Serial/Batch`}</Table.Th>
+                <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
+                {isPending && shops.length > 0 && (
+                  <Table.Th style={{ fontSize: '12px', width: '340px' }}>{t`Assign to Shop`}</Table.Th>
+                )}
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {unassignedAllocations.map((alloc) => {
+                const currentShopVal = selectedShops[alloc.pk] || '';
+                return (
+                  <Table.Tr key={alloc.pk}>
+                    <Table.Td>
+                      <Text fw={500} size="sm">
+                        {alloc.part_detail?.name || t`Unknown Part`}
+                      </Text>
+                      {alloc.part_detail?.IPN && (
+                        <Text size="xs" c="dimmed">
+                          IPN: {alloc.part_detail.IPN}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      {alloc.serial ? (
+                        <Badge size="xs" variant="outline" color="blue">
+                          #{alloc.serial}
+                        </Badge>
+                      ) : alloc.item_detail?.batch ? (
+                        <Badge size="xs" variant="outline" color="gray">
+                          Batch: {alloc.item_detail.batch}
+                        </Badge>
+                      ) : (
+                        <Text size="xs" c="dimmed">---</Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td style={{ textAlign: 'right' }} fw={600}>
+                      {alloc.quantity}
+                    </Table.Td>
+                    {isPending && shops.length > 0 && (
+                      <Table.Td>
+                        <Group gap="xs" style={{ flexWrap: 'nowrap' }}>
+                          <NumberInput
+                            size="xs"
+                            style={{ width: '80px' }}
+                            value={assigningQuantities[alloc.pk] ?? alloc.quantity}
+                            onChange={(val) => {
+                              setAssigningQuantities((prev) => ({
+                                ...prev,
+                                [alloc.pk]: Number(val)
+                              }));
+                            }}
+                            min={0.01}
+                            max={alloc.quantity}
+                            step={1}
+                          />
+                          <Select
+                            placeholder={t`Select shop`}
+                            size="xs"
+                            style={{ flexGrow: 1 }}
+                            data={shops.map((s) => ({ value: s.pk.toString(), label: s.name }))}
+                            value={currentShopVal}
+                            onChange={(val) => {
+                              if (val) {
+                                setSelectedShops((prev) => ({
+                                  ...prev,
+                                  [alloc.pk]: val
+                                }));
+                              }
+                            }}
+                          />
+                          <Button
+                            size="xs"
+                            color="blue"
+                            disabled={!currentShopVal || !(assigningQuantities[alloc.pk] > 0)}
+                            loading={assigningId === alloc.pk}
+                            onClick={() => handleAssign(alloc.pk, currentShopVal)}
+                          >
+                            {t`Assign`}
+                          </Button>
+                        </Group>
+                      </Table.Td>
+                    )}
+                  </Table.Tr>
+                );
+              })}
+            </Table.Tbody>
+          </Table>
+        </Card>
+      ) : (
+        <Card
+          shadow="sm"
+          padding="md"
+          radius="md"
+          style={{
+            border: '1px solid #b2f2bb',
+            background: 'rgba(178, 242, 187, 0.1)'
+          }}
+        >
+          <Group gap="xs">
+            <IconCircleCheck size={20} style={{ color: '#2b8a3e' }} />
+            <Text fw={500} size="sm" style={{ color: '#2b8a3e' }}>
+              {t`All allocated stock items are fully assigned to shops!`}
+            </Text>
+          </Group>
+        </Card>
+      )}
+      </Stack>
+    </>
+  );
+}
 
 export default function SalesOrderShipmentDetail() {
   const { id } = useParams();
@@ -262,6 +863,17 @@ export default function SalesOrderShipmentDetail() {
         content: detailsPanel
       },
       {
+        name: 'breakdown',
+        label: t`Delivery Breakdown`,
+        icon: <IconTruckDelivery />,
+        content: (
+          <ShipmentDeliveryBreakdown
+            shipmentId={Number(id)}
+            isPending={isPending}
+          />
+        )
+      },
+      {
         name: 'items',
         label: t`Allocated Stock`,
         icon: <IconBookmark />,
@@ -301,7 +913,7 @@ export default function SalesOrderShipmentDetail() {
         has_note: !!shipment.notes
       })
     ];
-  }, [isPending, shipment, detailsPanel]);
+  }, [isPending, shipment, detailsPanel, id]);
 
   const editShipmentFields = useSalesOrderShipmentFields({
     pending: isPending,

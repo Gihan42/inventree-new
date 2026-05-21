@@ -1176,7 +1176,17 @@ class SalesOrderAllocationFilter(FilterSet):
         """Metaclass options."""
 
         model = models.SalesOrderAllocation
-        fields = ['shipment', 'line', 'item']
+        fields = ['shipment', 'line', 'item', 'shop']
+
+    assigned_to_shop = rest_filters.BooleanFilter(
+        label=_('Has Shop'), method='filter_assigned_to_shop'
+    )
+
+    def filter_assigned_to_shop(self, queryset, name, value):
+        """Filter by whether or not the allocation has been assigned to a shop."""
+        if str2bool(value):
+            return queryset.exclude(shop=None)
+        return queryset.filter(shop=None)
 
     order = rest_filters.ModelChoiceFilter(
         queryset=models.SalesOrder.objects.all(),
@@ -1281,6 +1291,7 @@ class SalesOrderAllocationMixin:
             'shipment',
             'shipment__order',
             'shipment__checked_by',
+            'shop',
         ).select_related('line__part__pricing_data', 'item__part__pricing_data')
 
         return queryset
@@ -1338,6 +1349,33 @@ class SalesOrderAllocationList(
 
 class SalesOrderAllocationDetail(SalesOrderAllocationMixin, RetrieveUpdateDestroyAPI):
     """API endpoint for detail view of a SalesOrderAllocation object."""
+
+
+class ShipmentShopFilter(FilterSet):
+    """Filterset for ShipmentShop API endpoints."""
+
+    class Meta:
+        """Metaclass options."""
+
+        model = models.ShipmentShop
+        fields = ['shipment']
+
+
+class SalesOrderShipmentShopList(ListCreateAPI):
+    """API list and create endpoint for ShipmentShop objects."""
+
+    queryset = models.ShipmentShop.objects.all()
+    serializer_class = serializers.ShipmentShopSerializer
+    filterset_class = ShipmentShopFilter
+    filter_backends = SEARCH_ORDER_FILTER
+    search_fields = ['name', 'address', 'contact_name', 'notes']
+
+
+class SalesOrderShipmentShopDetail(RetrieveUpdateDestroyAPI):
+    """API detail endpoint for ShipmentShop objects."""
+
+    queryset = models.ShipmentShop.objects.all()
+    serializer_class = serializers.ShipmentShopSerializer
 
 
 class SalesOrderShipmentFilter(FilterSet):
@@ -2022,6 +2060,21 @@ order_api_urls = [
             path(
                 'shipment/',
                 include([
+                    path(
+                        'shop/',
+                        include([
+                            path(
+                                '<int:pk>/',
+                                SalesOrderShipmentShopDetail.as_view(),
+                                name='api-so-shipment-shop-detail',
+                            ),
+                            path(
+                                '',
+                                SalesOrderShipmentShopList.as_view(),
+                                name='api-so-shipment-shop-list',
+                            ),
+                        ]),
+                    ),
                     path(
                         '<int:pk>/',
                         include([

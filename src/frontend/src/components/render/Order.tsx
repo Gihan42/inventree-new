@@ -123,3 +123,16 @@ export function RenderSalesOrderShipment({
     />
   );
 }
+
+export function RenderSalesOrderShipmentShop({
+  instance
+}: Readonly<{
+  instance: any;
+}>): ReactNode {
+  return (
+    <RenderInlineModel
+      primary={instance.name}
+      secondary={instance.address}
+    />
+  );
+}
