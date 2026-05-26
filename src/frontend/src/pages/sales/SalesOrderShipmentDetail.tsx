@@ -110,6 +110,10 @@ export function ShipmentDeliveryBreakdown({
 
   const [shopsModalOpen, setShopsModalOpen] = useState(false);
 
+  // Track selected shop for quick assignment
+  const [quickAssignShop, setQuickAssignShop] = useState<string | null>(null);
+  const [bulkAssigning, setBulkAssigning] = useState(false);
+
   useEffect(() => {
     const handleRefresh = () => {
       setRefreshCount((prev) => prev + 1);
@@ -195,6 +199,32 @@ export function ShipmentDeliveryBreakdown({
       })
       .finally(() => {
         setAssigningId(null);
+      });
+  };
+
+  const handleAssignAll = (shopIdStr: string) => {
+    const shopId = Number(shopIdStr);
+    if (!shopId) return;
+
+    setBulkAssigning(true);
+    const promises = unassignedAllocations.map((alloc) => {
+      const qty = assigningQuantities[alloc.pk] ?? alloc.quantity;
+      return api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
+        shop: shopId,
+        quantity: qty
+      });
+    });
+
+    Promise.all(promises)
+      .then(() => {
+        setRefreshCount((prev) => prev + 1);
+        setQuickAssignShop(null);
+      })
+      .catch((err) => {
+        console.error(err);
+      })
+      .finally(() => {
+        setBulkAssigning(false);
       });
   };
 
@@ -544,16 +574,43 @@ export function ShipmentDeliveryBreakdown({
             background: 'rgba(255, 192, 120, 0.05)'
           }}
         >
-          <Group gap="sm" mb="sm">
-            <IconAlertCircle size={24} style={{ color: '#f76707' }} />
-            <div>
-              <Text fw={600} size="md" style={{ color: '#d9480f' }}>
-                {t`Unassigned Stock Items`} ({unassignedAllocations.length})
-              </Text>
-              <Text size="xs" c="dimmed">
-                {t`These allocated stock items have not yet been assigned to a delivery shop.`}
-              </Text>
-            </div>
+          <Group justify="space-between" align="center" mb="md" style={{ flexWrap: 'wrap', gap: '16px' }}>
+            <Group gap="sm">
+              <IconAlertCircle size={24} style={{ color: '#f76707' }} />
+              <div>
+                <Text fw={600} size="md" style={{ color: '#d9480f' }}>
+                  {t`Unassigned Stock Items`} ({unassignedAllocations.length})
+                </Text>
+                <Text size="xs" c="dimmed">
+                  {t`These allocated stock items have not yet been assigned to a delivery shop.`}
+                </Text>
+              </div>
+            </Group>
+            {isPending && shops.length > 0 && (
+              <Group gap="xs" align="center" style={{ flexWrap: 'nowrap' }}>
+                <Text size="xs" fw={500} c="dimmed" style={{ whiteSpace: 'nowrap' }}>{t`Quick Assign to Shop`}:</Text>
+                <Select
+                  placeholder={t`Select shop...`}
+                  size="xs"
+                  style={{ width: '200px' }}
+                  data={shops.map((s) => ({ value: s.pk.toString(), label: s.name }))}
+                  value={quickAssignShop}
+                  onChange={(val) => setQuickAssignShop(val)}
+                  clearable
+                />
+                {quickAssignShop && (
+                  <Button
+                    size="xs"
+                    color="green"
+                    leftSection={<IconCheck size={14} />}
+                    loading={bulkAssigning}
+                    onClick={() => handleAssignAll(quickAssignShop)}
+                  >
+                    {t`Assign All`}
+                  </Button>
+                )}
+              </Group>
+            )}
           </Group>
           
           <Table verticalSpacing="xs" striped highlightOnHover>
@@ -563,7 +620,12 @@ export function ShipmentDeliveryBreakdown({
                 <Table.Th style={{ fontSize: '12px' }}>{t`Serial/Batch`}</Table.Th>
                 <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
                 {isPending && shops.length > 0 && (
-                  <Table.Th style={{ fontSize: '12px', width: '340px' }}>{t`Assign to Shop`}</Table.Th>
+                  <Table.Th style={{ fontSize: '12px', width: '380px' }}>
+                    {quickAssignShop 
+                      ? `${t`Assign to`} ${shops.find((s) => s.pk.toString() === quickAssignShop)?.name}` 
+                      : t`Assign to Shop`
+                    }
+                  </Table.Th>
                 )}
               </Table.Tr>
             </Table.Thead>
@@ -615,30 +677,46 @@ export function ShipmentDeliveryBreakdown({
                             max={alloc.quantity}
                             step={1}
                           />
-                          <Select
-                            placeholder={t`Select shop`}
-                            size="xs"
-                            style={{ flexGrow: 1 }}
-                            data={shops.map((s) => ({ value: s.pk.toString(), label: s.name }))}
-                            value={currentShopVal}
-                            onChange={(val) => {
-                              if (val) {
-                                setSelectedShops((prev) => ({
-                                  ...prev,
-                                  [alloc.pk]: val
-                                }));
-                              }
-                            }}
-                          />
-                          <Button
-                            size="xs"
-                            color="blue"
-                            disabled={!currentShopVal || !(assigningQuantities[alloc.pk] > 0)}
-                            loading={assigningId === alloc.pk}
-                            onClick={() => handleAssign(alloc.pk, currentShopVal)}
-                          >
-                            {t`Assign`}
-                          </Button>
+                          {quickAssignShop ? (
+                            <Button
+                              size="xs"
+                              color="green"
+                              leftSection={<IconCheck size={14} />}
+                              disabled={!(assigningQuantities[alloc.pk] > 0)}
+                              loading={assigningId === alloc.pk}
+                              onClick={() => handleAssign(alloc.pk, quickAssignShop)}
+                              style={{ flexGrow: 1 }}
+                            >
+                              {t`Assign`}
+                            </Button>
+                          ) : (
+                            <>
+                              <Select
+                                placeholder={t`Select shop`}
+                                size="xs"
+                                style={{ flexGrow: 1 }}
+                                data={shops.map((s) => ({ value: s.pk.toString(), label: s.name }))}
+                                value={currentShopVal}
+                                onChange={(val) => {
+                                  if (val) {
+                                    setSelectedShops((prev) => ({
+                                      ...prev,
+                                      [alloc.pk]: val
+                                    }));
+                                  }
+                                }}
+                              />
+                              <Button
+                                size="xs"
+                                color="blue"
+                                disabled={!currentShopVal || !(assigningQuantities[alloc.pk] > 0)}
+                                loading={assigningId === alloc.pk}
+                                onClick={() => handleAssign(alloc.pk, currentShopVal)}
+                              >
+                                {t`Assign`}
+                              </Button>
+                            </>
+                          )}
                         </Group>
                       </Table.Td>
                     )}
