@@ -2678,6 +2678,12 @@ class SalesOrderAllocation(models.Model):
         help_text=_('Actual quantity returned and verified'),
     )
 
+    sales_qty = models.PositiveIntegerField(
+        default=0,
+        verbose_name=_('Sales Quantity'),
+        help_text=_('Actual quantity sold/delivered'),
+    )
+
     return_order = models.ForeignKey(
         'order.ReturnOrder',
         on_delete=models.SET_NULL,

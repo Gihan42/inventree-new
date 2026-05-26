@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { useCallback, useMemo, useState, useEffect } from 'react';
-import { IconEdit } from '@tabler/icons-react';
-import { Anchor, Badge } from '@mantine/core';
+import { IconEdit, IconPrinter, IconSearch } from '@tabler/icons-react';
+import { Anchor, Badge, Modal, Table, Group, Button, TextInput, Skeleton, Stack, Text, ActionIcon, Tooltip } from '@mantine/core';
 
 import { ApiEndpoints } from '@lib/enums/ApiEndpoints';
 import { ModelType } from '@lib/enums/ModelType';
@@ -16,7 +16,8 @@ import { useSalesOrderAllocationReturnQtyFields } from '../../forms/SalesOrderFo
 import { useEditApiFormModal } from '../../hooks/UseForm';
 import { useUserState } from '../../states/UserState';
 import { InvenTreeTable } from '../InvenTreeTable';
-import { PartColumn, DateColumn } from '../ColumnRenderers';
+import { DateColumn } from '../ColumnRenderers';
+import { api } from '../../App';
 import { type RowAction } from '@lib/components/RowActions';
 
 export default function ShipmentHistoryTable({
@@ -31,34 +32,56 @@ export default function ShipmentHistoryTable({
   );
 
   const user = useUserState();
-  const canUpdateReturnQty = user.hasChangeRole(UserRoles.return_order);
+  const canUpdateQty = user.hasChangeRole(UserRoles.sales_order);
 
+  // States for shipment breakdown modal
+  const [selectedShipment, setSelectedShipment] = useState<any>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [allocations, setAllocations] = useState<any[]>([]);
+  const [allocationsLoading, setAllocationsLoading] = useState(false);
+  const [stockItemSearch, setStockItemSearch] = useState('');
+  const [refreshModalCount, setRefreshModalCount] = useState(0);
+
+  // States for allocation inline editing inside the modal
   const [selectedAllocation, setSelectedAllocation] = useState<any>({});
-  const [shouldOpenModal, setShouldOpenModal] = useState<boolean>(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
 
+  // Fetch allocations for the clicked shipment
   useEffect(() => {
-    const handleRefresh = () => {
-      table.refreshTable();
-    };
-    window.addEventListener('refresh-shipment-data', handleRefresh);
-    return () => {
-      window.removeEventListener('refresh-shipment-data', handleRefresh);
-    };
-  }, [table]);
+    if (!selectedShipment?.pk) return;
+    setAllocationsLoading(true);
+    api.get(apiUrl(ApiEndpoints.sales_order_allocation_list), {
+      params: {
+        shipment: selectedShipment.pk,
+        part_detail: true,
+        item_detail: true,
+        order_detail: true,
+        shop_detail: true,
+        customer_detail: true
+      }
+    })
+      .then((res) => {
+        setAllocations(res.data || []);
+      })
+      .catch((err) => {
+        console.error(err);
+      })
+      .finally(() => {
+        setAllocationsLoading(false);
+      });
+  }, [selectedShipment, refreshModalCount]);
 
-  const returnQtyFields = useSalesOrderAllocationReturnQtyFields({
-    customerId: selectedAllocation?.customer_detail?.pk || selectedAllocation?.order_detail?.customer
-  });
+  const returnQtyFields = useSalesOrderAllocationReturnQtyFields();
 
-  const editReturnQty = useEditApiFormModal({
+  const editAllocation = useEditApiFormModal({
     url: ApiEndpoints.sales_order_allocation_list,
     pk: selectedAllocation.pk,
     fields: returnQtyFields,
-    title: t`Update Return Quantity`,
-    table: table,
+    title: t`Update Sales & Return Quantities`,
     onFormSuccess: () => {
+      setRefreshModalCount((prev) => prev + 1);
       table.refreshTable();
-      window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+      setSelectedAllocation({});
     },
     onClose: () => {
       setSelectedAllocation({});
@@ -66,14 +89,134 @@ export default function ShipmentHistoryTable({
   });
 
   useEffect(() => {
-    if (shouldOpenModal && selectedAllocation?.pk) {
-      editReturnQty.open();
-      setShouldOpenModal(false);
+    if (editModalOpen && selectedAllocation?.pk) {
+      editAllocation.open();
+      setEditModalOpen(false);
     }
-  }, [selectedAllocation, shouldOpenModal, editReturnQty]);
+  }, [selectedAllocation, editModalOpen, editAllocation]);
+
+  // Client-side stock item filter and grouping for breakdown table
+  const groupedAllocations = useMemo(() => {
+    const groups: { [partId: number]: any } = {};
+
+    allocations.forEach((alloc) => {
+      const partId = alloc.part_detail?.pk || 0;
+      if (!partId) return;
+
+      const allocated = Number(alloc.quantity || 0);
+      const isInitialState = alloc.is_initial !== false;
+      const sales = isInitialState ? allocated : Number(alloc.sales_qty || 0);
+      const returned = Number(alloc.actual_returned_qty || 0);
+
+      if (!groups[partId]) {
+        groups[partId] = {
+          part_detail: alloc.part_detail,
+          item_detail: alloc.item_detail,
+          serial: alloc.serial,
+          allocated: 0,
+          sales: 0,
+          returned: 0,
+          shops: [],
+          allocations: []
+        };
+      }
+
+      groups[partId].allocated += allocated;
+      groups[partId].sales += sales;
+      groups[partId].returned += returned;
+      groups[partId].allocations.push(alloc);
+
+      if (alloc.shop_detail?.name) {
+        groups[partId].shops.push({
+          name: alloc.shop_detail.name,
+          allocated,
+          sales,
+          returned,
+          allocInstance: alloc
+        });
+      }
+    });
+
+    const search = stockItemSearch.toLowerCase();
+    return Object.values(groups).filter((group: any) => {
+      const partName = (group.part_detail?.name || '').toLowerCase();
+      const ipn = (group.part_detail?.IPN || '').toLowerCase();
+      return partName.includes(search) || ipn.includes(search);
+    });
+  }, [allocations, stockItemSearch]);
+
+  // Trigger professional, native print layout for the shipment breakdown (item-wise)
+  const handlePrintBreakdown = () => {
+    if (!selectedShipment) return;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const rows = groupedAllocations.map((group: any) => {
+      const variance = (Number(group.sales || 0) + Number(group.returned || 0)) - Number(group.allocated);
+      const varianceStr = variance > 0 ? `+${variance}` : `${variance}`;
+      const shopsList = group.shops.map((s: any) => `${s.name} (${s.allocated} allocated)`).join(', ');
+      return `
+        <tr>
+          <td>
+            <strong>${group.part_detail?.name || 'Unknown Stock Item'}</strong>
+            <div style="font-size: 11px; color: #666; margin-top: 4px;">Assigned Shops: ${shopsList}</div>
+          </td>
+          <td>${group.serial ? `#${group.serial}` : group.item_detail?.batch ? `Batch: ${group.item_detail.batch}` : '---'}</td>
+          <td style="text-align: right;">${group.allocated}</td>
+          <td style="text-align: right;">${group.sales}</td>
+          <td style="text-align: right;">${group.returned}</td>
+          <td style="text-align: right; font-weight: bold; color: ${variance < 0 ? 'red' : variance > 0 ? 'green' : 'black'};">${varianceStr}</td>
+        </tr>
+      `;
+    }).join('');
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Shipment ${selectedShipment.reference} Breakdown</title>
+          <style>
+            body { font-family: sans-serif; margin: 40px; color: #333; }
+            h1 { margin-bottom: 5px; font-size: 24px; }
+            p { margin: 5px 0; color: #666; font-size: 14px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 14px; }
+            th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+            th { background-color: #f5f5f5; }
+          </style>
+        </head>
+        <body>
+          <h1>Shipment Reference: ${selectedShipment.reference}</h1>
+          <p>Sales Order: ${selectedShipment.order_detail?.reference || '---'}</p>
+          <p>Shipment Date: ${selectedShipment.shipment_date ? formatDate(selectedShipment.shipment_date) : '---'}</p>
+          <p>Tracking Number: ${selectedShipment.tracking_number || '---'}</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Stock Item Name</th>
+                <th>Serial/Batch</th>
+                <th style="text-align: right;">Allocated Qty</th>
+                <th style="text-align: right;">Sales Qty</th>
+                <th style="text-align: right;">Returned Qty</th>
+                <th style="text-align: right;">Variance</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows}
+            </tbody>
+          </table>
+          <script>
+            window.onload = function() {
+              window.print();
+              window.close();
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
 
   const tableFilters: TableFilter[] = useMemo(() => {
-    const filters: TableFilter[] = [
+    return [
       {
         name: 'start_date',
         label: t`Shipment Date (Min)`,
@@ -85,53 +228,9 @@ export default function ShipmentHistoryTable({
         label: t`Shipment Date (Max)`,
         description: t`Filter by shipment end date`,
         type: 'date'
-      },
-      {
-        name: 'shop',
-        label: t`Shop`,
-        description: t`Filter by shop`,
-        type: 'api',
-        apiUrl: apiUrl(ApiEndpoints.sales_order_shipment_shop_list),
-        model: ModelType.salesordershipmentshop,
-        modelRenderer: (instance: any) => instance.name
       }
     ];
-
-    if (!shipmentId) {
-      filters.push(
-        {
-          name: 'shipment',
-          label: t`Shipment`,
-          description: t`Filter by shipment`,
-          type: 'api',
-          apiUrl: apiUrl(ApiEndpoints.sales_order_shipment_list),
-          model: ModelType.salesordershipment,
-          modelRenderer: (instance: any) => instance.reference
-        },
-        {
-          name: 'order',
-          label: t`Sales Order`,
-          description: t`Filter by sales order`,
-          type: 'api',
-          apiUrl: apiUrl(ApiEndpoints.sales_order_list),
-          model: ModelType.salesorder,
-          modelRenderer: (instance: any) => instance.reference
-        }
-      );
-    }
-
-    filters.push({
-      name: 'part',
-      label: t`Part`,
-      description: t`Filter by allocated part`,
-      type: 'api',
-      apiUrl: apiUrl(ApiEndpoints.part_list),
-      model: ModelType.part,
-      modelRenderer: (instance: any) => instance.name
-    });
-
-    return filters;
-  }, [shipmentId]);
+  }, []);
 
   const tableColumns: TableColumn[] = useMemo(() => {
     const columns: TableColumn[] = [];
@@ -151,107 +250,58 @@ export default function ShipmentHistoryTable({
 
     columns.push(
       {
-        accessor: 'shipment_detail.reference',
+        accessor: 'reference',
         title: t`Shipment`,
         sortable: true,
-        render: (record: any) => record.shipment_detail ? (
-          <Anchor href={getDetailUrl(ModelType.salesordershipment, record.shipment)}>
-            {record.shipment_detail.reference}
+        render: (record: any) => (
+          <Anchor
+            onClick={(e) => {
+              e.preventDefault();
+              setSelectedShipment(record);
+              setModalOpen(true);
+            }}
+          >
+            {record.reference}
           </Anchor>
-        ) : '---'
+        )
       },
       {
-        accessor: 'shipment_detail.shipment_date',
+        accessor: 'shipment_date',
         title: t`Shipment Date`,
         sortable: true,
-        render: (record: any) => record.shipment_detail?.shipment_date ? (
-          formatDate(record.shipment_detail.shipment_date)
-        ) : '---'
+        render: (record: any) => record.shipment_date ? formatDate(record.shipment_date) : '---'
       },
-      PartColumn({ accessor: 'part_detail', title: t`Part Name` }),
       {
-        accessor: 'shop_detail.name',
-        title: t`Shop Name`,
+        accessor: 'delivery_date',
+        title: t`Delivery Date`,
         sortable: true,
-        render: (record: any) => record.shop_detail?.name || '---'
+        render: (record: any) => record.delivery_date ? formatDate(record.delivery_date) : '---'
       },
       {
-        accessor: 'shop_detail.address',
-        title: t`Shop Address`,
-        sortable: false,
-        render: (record: any) => record.shop_detail?.address || '---'
-      },
-      {
-        accessor: 'shop_detail.contact_name',
-        title: t`Contact Person`,
-        sortable: false,
-        render: (record: any) => record.shop_detail?.contact_name || '---'
-      },
-      {
-        accessor: 'shop_detail.contact_phone',
-        title: t`Contact Phone`,
-        sortable: false,
-        render: (record: any) => record.shop_detail?.contact_phone || '---'
-      },
-      {
-        accessor: 'quantity',
-        title: t`Assigned Qty`,
-        sortable: true
-      },
-      {
-        accessor: 'return_qty',
-        title: t`Return Qty`,
-        sortable: true
-      },
-      {
-        accessor: 'actual_returned_qty',
-        title: t`Actual Returned Qty`,
-        sortable: true
-      },
-      {
-        accessor: 'actual_qty',
-        title: t`Actual Qty`,
+        accessor: 'total_variance',
+        title: t`Total Variance`,
         sortable: false,
         render: (record: any) => {
-          const actual = record.quantity - (record.actual_returned_qty || 0);
-          return actual;
-        }
-      },
-      {
-        accessor: 'part_detail.total_in_stock',
-        title: t`Realtime Stock`,
-        sortable: false,
-        render: (record: any) => record.part_detail?.total_in_stock ?? '0'
-      },
-      {
-        accessor: 'variance',
-        title: t`Variance`,
-        sortable: false,
-        render: (record: any) => {
-          const variance = (record.actual_returned_qty || 0) - (record.return_qty || 0);
+          const variance = Number(record.total_variance || 0);
+          const varianceStr = variance > 0 ? `+${variance}` : `${variance}`;
           const color = variance < 0 ? 'red' : variance > 0 ? 'teal' : 'gray';
           return (
             <Badge color={color} variant="light">
-              {variance > 0 ? `+${variance}` : variance}
+              {varianceStr}
             </Badge>
           );
         }
       },
       {
-        accessor: 'return_order_detail.reference',
-        title: t`Return Order`,
-        sortable: true,
-        render: (record: any) => record.return_order_detail ? (
-          <Anchor href={getDetailUrl(ModelType.returnorder, record.return_order)}>
-            {record.return_order_detail.reference}
-          </Anchor>
-        ) : '---'
+        accessor: 'tracking_number',
+        title: t`Tracking Number`,
+        sortable: false
       },
-      DateColumn({
-        accessor: 'return_order_detail.creation_date',
-        title: t`Return Order Date`,
-        sortable: true
-      })
+      {
+        accessor: 'invoice_number',
+        title: t`Invoice Number`,
+        sortable: false
+      }
     );
 
     return columns;
@@ -261,40 +311,163 @@ export default function ShipmentHistoryTable({
     (record: any): RowAction[] => {
       return [
         {
-          title: t`Update Return Qty`,
-          tooltip: canUpdateReturnQty
-            ? t`Update the quantity returned by the shop`
-            : t`You do not have permission to update return quantities`,
-          icon: <IconEdit />,
-          hidden: !canUpdateReturnQty,
+          title: t`View Breakdown`,
+          tooltip: t`Click to see stock item breakdown and variance details`,
           onClick: () => {
-            setSelectedAllocation(record);
-            setShouldOpenModal(true);
+            setSelectedShipment(record);
+            setModalOpen(true);
           }
         }
       ];
     },
-    [canUpdateReturnQty]
+    []
   );
 
   return (
     <>
-      {editReturnQty.modal}
+      {editAllocation.modal}
+
+      <Modal
+        opened={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setSelectedShipment(null);
+          setStockItemSearch('');
+        }}
+        title={<Text fw={700} size="lg">{t`Shipment Breakdown`}: {selectedShipment?.reference}</Text>}
+        size="80%"
+      >
+        <Stack gap="md">
+          <Group justify="space-between" align="center">
+            <Group gap="xs" style={{ flexGrow: 1, maxWidth: '400px' }}>
+              <TextInput
+                placeholder={t`Filter by stock item name or IPN...`}
+                size="xs"
+                leftSection={<IconSearch size={14} />}
+                value={stockItemSearch}
+                onChange={(e) => setStockItemSearch(e.currentTarget.value)}
+                style={{ flexGrow: 1 }}
+              />
+            </Group>
+            <Button
+              size="xs"
+              variant="outline"
+              color="blue"
+              leftSection={<IconPrinter size={14} />}
+              onClick={handlePrintBreakdown}
+              disabled={groupedAllocations.length === 0}
+            >
+              {t`Print Breakdown`}
+            </Button>
+          </Group>
+
+          {allocationsLoading ? (
+            <Skeleton height={200} radius="md" animate />
+          ) : groupedAllocations.length === 0 ? (
+            <Text size="sm" c="dimmed" fs="italic" py="lg" style={{ textAlign: 'center' }}>
+              {t`No matching stock items found in this shipment breakdown.`}
+            </Text>
+          ) : (
+            <Table striped highlightOnHover verticalSpacing="xs">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th style={{ fontSize: '12px' }}>{t`Stock Item Name`}</Table.Th>
+                  <Table.Th style={{ fontSize: '12px' }}>{t`Serial/Batch`}</Table.Th>
+                  <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
+                  <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Sales Qty`}</Table.Th>
+                  <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Returned Qty`}</Table.Th>
+                  <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Variance`}</Table.Th>
+                  {canUpdateQty && <Table.Th style={{ width: '60px' }} />}
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {groupedAllocations.map((group: any) => {
+                  const allocated = Number(group.allocated || 0);
+                  const sales = Number(group.sales || 0);
+                  const returned = Number(group.returned || 0);
+                  const variance = (sales + returned) - allocated;
+                  const varianceStr = variance > 0 ? `+${variance}` : `${variance}`;
+                  const color = variance < 0 ? 'red' : variance > 0 ? 'teal' : 'gray';
+
+                  return (
+                    <Table.Tr key={group.part_detail?.pk}>
+                      <Table.Td style={{ fontSize: '13px' }}>
+                        <Tooltip
+                          label={
+                            <Stack gap={4} p={4}>
+                              <Text size="11px" fw={700} c="white">{t`Assigned Shops`}:</Text>
+                              {group.shops.map((s: any, idx: number) => (
+                                <Group key={idx} justify="space-between" gap="xl">
+                                  <Text size="10px" fw={600} c="white">{s.name}</Text>
+                                  <Text size="10px" c="dimmed">
+                                    {t`Allocated`}: {s.allocated}
+                                  </Text>
+                                </Group>
+                              ))}
+                            </Stack>
+                          }
+                          withArrow
+                          position="right"
+                          multiline
+                        >
+                          <Text size="xs" fw={600} style={{ cursor: 'help', textDecoration: 'underline dashed #aaa' }}>
+                            {group.part_detail?.name || t`Unknown Stock Item`}
+                          </Text>
+                        </Tooltip>
+                        {group.part_detail?.IPN && (
+                          <Text size="10px" c="dimmed">IPN: {group.part_detail.IPN}</Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td style={{ fontSize: '13px' }}>
+                        {group.serial ? (
+                          <Badge size="xs" variant="outline" color="blue">#{group.serial}</Badge>
+                        ) : group.item_detail?.batch ? (
+                          <Badge size="xs" variant="outline" color="gray">Batch: {group.item_detail.batch}</Badge>
+                        ) : '---'}
+                      </Table.Td>
+                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>{allocated}</Table.Td>
+                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }} fw={600}>{sales}</Table.Td>
+                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }} fw={600}>{returned}</Table.Td>
+                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
+                        <Badge color={color} variant="light">
+                          {varianceStr}
+                        </Badge>
+                      </Table.Td>
+                      {canUpdateQty && (
+                        <Table.Td>
+                          <ActionIcon
+                             size="xs"
+                             variant="subtle"
+                             color="blue"
+                             onClick={() => {
+                               if (group.allocations?.[0]) {
+                                 setSelectedAllocation(group.allocations[0]);
+                                 setEditModalOpen(true);
+                               }
+                             }}
+                          >
+                            <IconEdit size={14} />
+                          </ActionIcon>
+                        </Table.Td>
+                      )}
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          )}
+        </Stack>
+      </Modal>
+
       <InvenTreeTable
-        url={apiUrl(ApiEndpoints.sales_order_allocation_list)}
+        url={apiUrl(ApiEndpoints.sales_order_shipment_list)}
         tableState={table}
         columns={tableColumns}
         props={{
           params: {
-            shipment: shipmentId,
-            assigned_to_shop: true,
-            part_detail: true,
-            item_detail: true,
+            shipped: true,
             order_detail: true,
-            shipment_detail: true,
-            shop_detail: true,
-            customer_detail: true,
-            return_order_detail: true
+            customer_detail: showOrderInfo
           },
           tableFilters: tableFilters,
           rowActions: rowActions,

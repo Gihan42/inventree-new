@@ -24,14 +24,11 @@ import SegmentedControlPanel from '../../components/panels/SegmentedControlPanel
 import { useUserState } from '../../states/UserState';
 import { CompanyTable } from '../../tables/company/CompanyTable';
 import ParametricCompanyTable from '../../tables/company/ParametricCompanyTable';
-import ReturnOrderParametricTable from '../../tables/sales/ReturnOrderParametricTable';
-import { ReturnOrderTable } from '../../tables/sales/ReturnOrderTable';
 import SalesOrderFilters from '../../tables/sales/SalesOrderFilters';
 import SalesOrderParametricTable from '../../tables/sales/SalesOrderParametricTable';
 import SalesOrderShipmentTable from '../../tables/sales/SalesOrderShipmentTable';
 import { SalesOrderTable } from '../../tables/sales/SalesOrderTable';
 import ShipmentHistoryTable from '../../tables/sales/ShipmentHistoryTable';
-import ReturnOrderHistoryTable from '../../tables/sales/ReturnOrderHistoryTable';
 
 function SalesOrderCalendar() {
   const calendarFilters: TableFilter[] = useMemo(() => {
@@ -48,20 +45,7 @@ function SalesOrderCalendar() {
   );
 }
 
-const ReturnOrderCalendar = () => {
-  const calendarFilters: TableFilter[] = useMemo(() => {
-    return SalesOrderFilters({ includeDateFilters: false });
-  }, []);
 
-  return (
-    <OrderCalendar
-      model={ModelType.returnorder}
-      role={UserRoles.return_order}
-      params={{ outstanding: true }}
-      filters={calendarFilters}
-    />
-  );
-};
 
 export default function SalesIndex() {
   const user = useUserState();
@@ -76,10 +60,7 @@ export default function SalesIndex() {
     defaultValue: 'table'
   });
 
-  const [returnOrderView, setReturnOrderView] = useLocalStorage<string>({
-    key: 'return-order-view',
-    defaultValue: 'table'
-  });
+
 
   const panels = useMemo(() => {
     return [
@@ -131,42 +112,7 @@ export default function SalesIndex() {
           <ShipmentHistoryTable showOrderInfo />
         )
       },
-      {
-        name: 'return-order-history',
-        label: t`Return Order History`,
-        icon: <IconTruckReturn />,
-        content: (
-          <ReturnOrderHistoryTable showOrderInfo />
-        )
-      },
-      SegmentedControlPanel({
-        name: 'returnorders',
-        label: t`Return Orders`,
-        icon: <IconTruckReturn />,
-        hidden: !user.hasViewRole(UserRoles.return_order),
-        selection: returnOrderView,
-        onChange: setReturnOrderView,
-        options: [
-          {
-            value: 'table',
-            label: t`Table View`,
-            icon: <IconTable />,
-            content: <ReturnOrderTable />
-          },
-          {
-            value: 'calendar',
-            label: t`Calendar View`,
-            icon: <IconCalendar />,
-            content: <ReturnOrderCalendar />
-          },
-          {
-            value: 'parametric',
-            label: t`Parametric View`,
-            icon: <IconListDetails />,
-            content: <ReturnOrderParametricTable />
-          }
-        ]
-      }),
+
       SegmentedControlPanel({
         name: 'customers',
         label: t`Customers`,
@@ -197,7 +143,7 @@ export default function SalesIndex() {
         ]
       })
     ];
-  }, [user, customersView, salesOrderView, returnOrderView]);
+  }, [user, customersView, salesOrderView]);
 
   if (!user.isLoggedIn() || !user.hasViewRole(UserRoles.sales_order)) {
     return <PermissionDenied />;

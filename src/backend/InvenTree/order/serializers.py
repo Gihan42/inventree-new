@@ -17,6 +17,7 @@ import build.serializers
 import common.filters
 import company.models as company_models
 import order.models
+order_models = order.models
 import part.filters as part_filters
 import stock.models
 import stock.serializers
@@ -1439,7 +1440,23 @@ class SalesOrderShipmentSerializer(
             'order_detail',
             'shipment_address_detail',
             'shops_count',
+            'total_variance',
         ]
+
+    total_variance = serializers.SerializerMethodField()
+
+    def get_total_variance(self, instance):
+        """Calculate the sum of variances of all allocations under this shipment."""
+        allocations = instance.allocations.all()
+        total = 0
+        for alloc in allocations:
+            allocated = float(alloc.quantity or 0)
+            is_initial = not alloc.sales_qty and not alloc.actual_returned_qty
+            sales = allocated if is_initial else float(alloc.sales_qty or 0)
+            returned = float(alloc.actual_returned_qty or 0)
+            variance = (sales + returned) - allocated
+            total += variance
+        return int(total)
 
     @staticmethod
     def annotate_queryset(queryset):
@@ -1541,12 +1558,55 @@ class SalesOrderAllocationSerializer(
     This includes some fields from the related model objects.
     """
 
+    def to_representation(self, instance):
+        """Override to_representation to default sales_qty to allocated quantity when initial/unset."""
+        data = super().to_representation(instance)
+        
+        # Find all allocations for the same part and shipment
+        all_allocs = list(self.Meta.model.objects.filter(
+            shipment=instance.shipment,
+            item__part=instance.item.part
+        ).order_by('id'))
+        
+        if not all_allocs:
+            return data
+            
+        primary_alloc = all_allocs[0]
+        has_explicit_sales_or_returned = any(alloc.sales_qty or alloc.actual_returned_qty for alloc in all_allocs)
+        data['is_initial'] = not has_explicit_sales_or_returned
+        
+        if instance.pk == primary_alloc.pk:
+            # This is the primary allocation. It represents the total for the part.
+            total_allocated = sum(alloc.quantity for alloc in all_allocs)
+            
+            # Calculate total sales and returned qty across all allocations of this part
+            total_sales = 0
+            total_returned = 0
+            
+            for alloc in all_allocs:
+                total_sales += alloc.sales_qty
+                total_returned += alloc.actual_returned_qty
+                
+            if not has_explicit_sales_or_returned:
+                # Default to the total allocated quantity
+                data['sales_qty'] = int(float(total_allocated))
+                data['actual_returned_qty'] = 0
+            else:
+                data['sales_qty'] = int(float(total_sales))
+                data['actual_returned_qty'] = int(float(total_returned))
+        else:
+            # Return 0 for secondary allocations to avoid multiplying sums
+            data['sales_qty'] = 0
+            data['actual_returned_qty'] = 0
+            
+        return data
+
     def run_validation(self, data=empty):
         """Bypass model-level clean/choices validation when only updating return fields."""
         is_return_only = False
         if self.instance and data is not empty:
             keys = set(data.keys())
-            if keys.issubset({'return_qty', 'actual_returned_qty', 'return_order'}):
+            if keys.issubset({'return_qty', 'actual_returned_qty', 'return_order', 'sales_qty', 'return_location', 'return_status'}):
                 is_return_only = True
 
         if is_return_only:
@@ -1558,16 +1618,20 @@ class SalesOrderAllocationSerializer(
     class Meta:
         """Metaclass options."""
 
-        model = order.models.SalesOrderAllocation
+        model = order_models.SalesOrderAllocation
         fields = [
             'pk',
             'item',
             'quantity',
+            'sales_qty',
             'return_qty',
             'actual_returned_qty',
             'return_order',
             'shipment',
             'shop',
+            'return_location',
+            'return_status',
+            'is_initial',
             # Annotated read-only fields
             'line',
             'part',
@@ -1587,6 +1651,7 @@ class SalesOrderAllocationSerializer(
         read_only_fields = ['line', '']
 
     part = serializers.PrimaryKeyRelatedField(source='item.part', read_only=True)
+    is_initial = serializers.BooleanField(read_only=True)
     order = serializers.PrimaryKeyRelatedField(
         source='line.order', many=False, read_only=True
     )
@@ -1686,86 +1751,162 @@ class SalesOrderAllocationSerializer(
         default_include=True,
     )
 
+    return_location = serializers.PrimaryKeyRelatedField(
+        queryset=order_models.SalesOrderAllocation.objects.none(),
+        required=False,
+        allow_null=True,
+        write_only=True,
+        label=_('Return Location'),
+        help_text=_('Select which warehouse location to return items to'),
+    )
+
+    return_status = serializers.ChoiceField(
+        choices=[],
+        required=False,
+        allow_null=True,
+        write_only=True,
+        label=_('Returned Stock Status'),
+        help_text=_('Select the stock status for returned items'),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        try:
+            import stock.models
+            from stock.status_codes import StockStatus
+            self.fields['return_location'].queryset = stock.models.StockLocation.objects.all()
+            self.fields['return_status'].choices = StockStatus.items()
+        except Exception:
+            pass
+
     def update(self, instance, validated_data):
         """Custom update to support splitting allocations across multiple shops."""
-        # Fetch the original, unmutated instance from the database before validated_data was applied by run_validation
         original_instance = self.Meta.model.objects.get(pk=instance.pk)
+        # Fetch all allocations for this part in this shipment
+        all_allocs = list(self.Meta.model.objects.filter(
+            shipment=instance.shipment,
+            item__part=instance.item.part
+        ).order_by('id'))
+        
+        if not all_allocs:
+            return super().update(instance, validated_data)
+            
+        primary_alloc = all_allocs[0]
+        
+        # Check if we are updating the primary allocation
+        if instance.pk == primary_alloc.pk:
+            # We are editing part-wise!
+            total_allocated = sum(alloc.quantity for alloc in all_allocs)
+            
+            # Compute total old sales and returned quantities
+            total_old_sales = sum(alloc.sales_qty for alloc in all_allocs)
+            total_old_returned = sum(alloc.actual_returned_qty for alloc in all_allocs)
+            
+            has_explicit = any(alloc.sales_qty or alloc.actual_returned_qty for alloc in all_allocs)
+            if not has_explicit:
+                total_old_sales = total_allocated
+                total_old_returned = 0
+                
+            new_sales_qty = validated_data.get('sales_qty', None)
+            new_actual_qty = validated_data.get('actual_returned_qty', None)
+            
+            # Proportional distribution logic
+            if new_sales_qty is not None or new_actual_qty is not None:
+                sales_to_distribute = int(new_sales_qty) if new_sales_qty is not None else int(total_old_sales)
+                returned_to_distribute = int(new_actual_qty) if new_actual_qty is not None else int(total_old_returned)
+                
+                remaining_sales = sales_to_distribute
+                remaining_returned = returned_to_distribute
+                remaining_allocated = total_allocated
+                
+                for i, alloc in enumerate(all_allocs):
+                    if i == len(all_allocs) - 1:
+                        alloc_sales = remaining_sales
+                        alloc_returned = remaining_returned
+                    else:
+                        alloc_sales = round((alloc.quantity / remaining_allocated) * remaining_sales) if remaining_allocated > 0 else 0
+                        alloc_returned = round((alloc.quantity / remaining_allocated) * remaining_returned) if remaining_allocated > 0 else 0
+                        
+                        remaining_sales -= alloc_sales
+                        remaining_returned -= alloc_returned
+                        remaining_allocated -= alloc.quantity
+                    
+                    if alloc.pk == instance.pk:
+                        instance.sales_qty = alloc_sales
+                        instance.actual_returned_qty = alloc_returned
+                    else:
+                        alloc.sales_qty = alloc_sales
+                        alloc.actual_returned_qty = alloc_returned
+                        alloc.save()
+                        
+            # Warehouse stock adjustment logic based on the TOTAL diff of returned quantity
+            if new_actual_qty is not None:
+                diff = int(new_actual_qty) - int(total_old_returned)
+                if diff != 0:
+                    with transaction.atomic():
+                        import stock.models
+                        from stock.status_codes import StockHistoryCode, StockStatus
 
-        old_return_qty = original_instance.return_qty
-        new_return_qty = validated_data.get('return_qty', old_return_qty)
+                        target_location = validated_data.get('return_location', None)
+                        if not target_location:
+                            target_location = instance.item.part.default_location
+                        if not target_location:
+                            target_location = stock.models.StockLocation.objects.first()
 
-        instance.return_qty = new_return_qty
+                        status_code = validated_data.get('return_status', None)
+                        status_to_use = int(status_code) if status_code else StockStatus.RETURNED.value
 
-        old_actual_qty = original_instance.actual_returned_qty
-        new_actual_qty = validated_data.get('actual_returned_qty', old_actual_qty)
+                        stock_item = stock.models.StockItem.objects.filter(
+                            part=instance.item.part,
+                            customer=None,
+                            belongs_to=None,
+                            sales_order=None,
+                            is_building=False,
+                            location=target_location,
+                            status=status_to_use,
+                            serial=None
+                        ).first()
 
-        instance.actual_returned_qty = new_actual_qty
+                        user = self.context['request'].user if 'request' in self.context else None
 
-        if 'return_order' in validated_data:
-            instance.return_order = validated_data['return_order']
+                        if stock_item:
+                            if stock_item.quantity + diff < 0:
+                                raise ValidationError({
+                                    'actual_returned_qty': f'Cannot reduce actual returned quantity by {abs(diff)} because the warehouse stock is only {stock_item.quantity}'
+                                })
+                            stock_item.quantity += diff
+                            if status_code:
+                                stock_item.status = status_to_use
+                            stock_item.save()
 
-        if new_actual_qty != old_actual_qty:
-            diff = new_actual_qty - old_actual_qty
-            with transaction.atomic():
-                import stock.models
-                from stock.status_codes import StockHistoryCode
-
-                target_location = instance.item.part.default_location
-                if not target_location:
-                    target_location = stock.models.StockLocation.objects.first()
-
-                stock_item = stock.models.StockItem.objects.filter(
-                    part=instance.item.part,
-                    customer=None,
-                    belongs_to=None,
-                    sales_order=None,
-                    is_building=False,
-                    location=target_location,
-                    serial=None
-                ).first()
-
-                if not stock_item:
-                    stock_item = stock.models.StockItem.objects.filter(
-                        part=instance.item.part,
-                        customer=None,
-                        belongs_to=None,
-                        sales_order=None,
-                        is_building=False,
-                        serial=None
-                    ).first()
-
-                user = self.context['request'].user if 'request' in self.context else None
-
-                if stock_item:
-                    if stock_item.quantity + diff < 0:
-                        raise ValidationError({
-                            'actual_returned_qty': f'Cannot reduce actual returned quantity by {abs(diff)} because the warehouse stock is only {stock_item.quantity}'
-                        })
-                    stock_item.quantity += diff
-                    stock_item.save()
-
-                    stock_item.add_tracking_entry(
-                        StockHistoryCode.RETURNED_FROM_CUSTOMER if diff > 0 else StockHistoryCode.STOCK_REMOVE,
-                        user,
-                        deltas={'quantity': float(stock_item.quantity)},
-                        notes=f'Actual returned qty updated to {new_actual_qty} for Sales Order Allocation {instance.pk}'
-                    )
-                else:
-                    if diff < 0:
-                        raise ValidationError({
-                            'actual_returned_qty': f'Cannot reduce actual returned quantity because there is no warehouse stock for this part to deduct from.'
-                        })
-                    stock_item = stock.models.StockItem.objects.create(
-                        part=instance.item.part,
-                        quantity=diff,
-                        location=target_location,
-                    )
-                    stock_item.add_tracking_entry(
-                        StockHistoryCode.RETURNED_FROM_CUSTOMER,
-                        user,
-                        deltas={'quantity': float(diff)},
-                        notes=f'Created via shop return. Actual returned qty updated to {new_actual_qty} for Sales Order Allocation {instance.pk}'
-                    )
+                            stock_item.add_tracking_entry(
+                                StockHistoryCode.RETURNED_FROM_CUSTOMER if diff > 0 else StockHistoryCode.STOCK_REMOVE,
+                                user,
+                                deltas={'quantity': float(stock_item.quantity)},
+                                notes=f'Actual returned qty updated for Sales Order Allocations of part {instance.item.part.name}'
+                            )
+                        else:
+                            if diff < 0:
+                                raise ValidationError({
+                                    'actual_returned_qty': f'Cannot reduce actual returned quantity because there is no warehouse stock for this part to deduct from.'
+                                })
+                            stock_item = stock.models.StockItem.objects.create(
+                                part=instance.item.part,
+                                quantity=diff,
+                                location=target_location,
+                                status=status_to_use,
+                            )
+                            stock_item.add_tracking_entry(
+                                StockHistoryCode.RETURNED_FROM_CUSTOMER,
+                                user,
+                                deltas={'quantity': float(diff)},
+                                notes=f'Created via shop return. Actual returned qty updated for Sales Order Allocations of part {instance.item.part.name}'
+                            )
+        else:
+            if 'sales_qty' in validated_data:
+                instance.sales_qty = validated_data['sales_qty']
+            if 'actual_returned_qty' in validated_data:
+                instance.actual_returned_qty = validated_data['actual_returned_qty']
 
         from decimal import Decimal
         old_qty = Decimal(str(original_instance.quantity))

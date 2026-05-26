@@ -738,34 +738,46 @@ export function useSalesOrderAllocationFields({
   }, [orderId, shipment, shipmentId]);
 }
 
-export function useSalesOrderAllocationReturnQtyFields({
-  customerId
-}: {
-  customerId?: number;
-} = {}): ApiFormFieldSet {
+export function useSalesOrderAllocationReturnQtyFields(): ApiFormFieldSet {
   return useMemo(() => {
     return {
-      return_qty: {
+      sales_qty: {
         field_type: 'integer',
-        label: t`Return Quantity`,
-        description: t`Specify the expected/reported quantity to be returned`,
+        label: t`Sales Quantity`,
+        description: t`Specify the actual quantity sold/delivered`,
         required: true
       },
       actual_returned_qty: {
         field_type: 'integer',
-        label: t`Actual Returned Quantity`,
-        description: t`Specify the actual quantity physically returned and verified`,
+        label: t`Returned Quantity`,
+        description: t`Specify the quantity physically returned by the shop`,
         required: true
       },
-      return_order: {
+      return_location: {
         field_type: 'related field',
-        api_url: apiUrl(ApiEndpoints.return_order_list),
-        model: ModelType.returnorder,
-        label: t`Return Order`,
-        description: t`Select return order to link to this allocation`,
+        label: t`Return Location`,
+        description: t`Select the warehouse location to return items to`,
+        model: ModelType.stocklocation,
+        api_url: apiUrl(ApiEndpoints.stock_location_list),
+        required: false
+      },
+      return_status: {
+        field_type: 'choice',
+        label: t`Returned Stock Status`,
+        description: t`Select the stock status for the returned items`,
         required: false,
-        filters: customerId ? { customer: customerId } : {}
+        choices: [
+          { value: 10, display_name: t`OK` },
+          { value: 50, display_name: t`Attention needed` },
+          { value: 55, display_name: t`Damaged` },
+          { value: 60, display_name: t`Destroyed` },
+          { value: 65, display_name: t`Rejected` },
+          { value: 70, display_name: t`Lost` },
+          { value: 75, display_name: t`Quarantined` },
+          { value: 85, display_name: t`Returned` }
+        ],
+        value: 85
       }
     };
-  }, [customerId]);
+  }, []);
 }

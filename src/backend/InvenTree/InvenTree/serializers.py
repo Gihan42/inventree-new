@@ -65,7 +65,7 @@ class OptionalField:
 
     """
 
-    serializer_class: Serializer
+    serializer_class: type[Serializer]
     serializer_kwargs: Optional[dict] = None
     default_include: bool = False
     filter_name: Optional[str] = None

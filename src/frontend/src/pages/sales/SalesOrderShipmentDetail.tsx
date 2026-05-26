@@ -80,7 +80,6 @@ import {
 import { useInstance } from '../../hooks/UseInstance';
 import { useUserState } from '../../states/UserState';
 import SalesOrderAllocationTable from '../../tables/sales/SalesOrderAllocationTable';
-import { ReturnOrderTable } from '../../tables/sales/ReturnOrderTable';
 import ShipmentShopTable from '../../tables/sales/ShipmentShopTable';
 import ShipmentHistoryTable from '../../tables/sales/ShipmentHistoryTable';
 import { api } from '../../App';
@@ -415,20 +414,33 @@ export function ShipmentDeliveryBreakdown({
               </Center>
           ) : (
             <Stack gap="md" style={{ overflowY: 'auto', maxHeight: '400px' }}>
-              {shops.map((shop) => {
-                const assigned = shopAllocationsMap.get(shop.pk) || [];
-                const assignedQty = assigned.reduce((acc, a) => acc + (a.quantity || 0), 0);
+              {[...shops]
+                .sort((a, b) => {
+                  if (quickAssignShop) {
+                    if (a.pk.toString() === quickAssignShop) return -1;
+                    if (b.pk.toString() === quickAssignShop) return 1;
+                  }
+                  return 0;
+                })
+                .map((shop) => {
+                  const assigned = shopAllocationsMap.get(shop.pk) || [];
+                  const assignedQty = assigned.reduce((acc, a) => acc + (a.quantity || 0), 0);
+                  const isHighlighted = quickAssignShop === shop.pk.toString();
 
-                return (
-                  <Paper
-                    key={shop.pk}
-                    withBorder
-                    p="md"
-                    radius="md"
-                    style={{
-                      transition: 'all 0.2s ease'
-                    }}
-                  >
+                  return (
+                    <Paper
+                      key={shop.pk}
+                      withBorder
+                      p="md"
+                      radius="md"
+                      style={{
+                        transition: 'all 0.3s ease',
+                        border: isHighlighted ? '2px solid #40c057' : undefined,
+                        background: isHighlighted ? 'rgba(64, 192, 87, 0.04)' : undefined,
+                        transform: isHighlighted ? 'scale(1.01)' : undefined,
+                        boxShadow: isHighlighted ? '0 4px 12px rgba(0, 0, 0, 0.05)' : undefined
+                      }}
+                    >
                     <Group justify="space-between" mb="xs" align="flex-start">
                       <Stack gap={4}>
                         <Group gap="xs">
@@ -453,7 +465,7 @@ export function ShipmentDeliveryBreakdown({
                       <Table mt="sm" verticalSpacing="xs" striped highlightOnHover>
                         <Table.Thead>
                           <Table.Tr>
-                            <Table.Th style={{ fontSize: '11px' }}>{t`Part`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px' }}>{t`Stock Item`}</Table.Th>
                             <Table.Th style={{ fontSize: '11px' }}>{t`Serial/Batch`}</Table.Th>
                             <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Quantity`}</Table.Th>
                             <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Returned`}</Table.Th>
@@ -465,7 +477,7 @@ export function ShipmentDeliveryBreakdown({
                             <Table.Tr key={alloc.pk}>
                               <Table.Td style={{ fontSize: '12px' }}>
                                 <Text fw={500} size="xs">
-                                  {alloc.part_detail?.name || t`Unknown Part`}
+                                  {alloc.part_detail?.name || t`Unknown Stock Item`}
                                 </Text>
                                 {alloc.part_detail?.IPN && (
                                   <Text size="10px" c="dimmed">
@@ -616,7 +628,7 @@ export function ShipmentDeliveryBreakdown({
           <Table verticalSpacing="xs" striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th style={{ fontSize: '12px' }}>{t`Part`}</Table.Th>
+                <Table.Th style={{ fontSize: '12px' }}>{t`Stock Item`}</Table.Th>
                 <Table.Th style={{ fontSize: '12px' }}>{t`Serial/Batch`}</Table.Th>
                 <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
                 {isPending && shops.length > 0 && (
@@ -636,7 +648,7 @@ export function ShipmentDeliveryBreakdown({
                   <Table.Tr key={alloc.pk}>
                     <Table.Td>
                       <Text fw={500} size="sm">
-                        {alloc.part_detail?.name || t`Unknown Part`}
+                        {alloc.part_detail?.name || t`Unknown Stock Item`}
                       </Text>
                       {alloc.part_detail?.IPN && (
                         <Text size="xs" c="dimmed">
@@ -1000,17 +1012,7 @@ export default function SalesOrderShipmentDetail() {
           />
         )
       },
-      {
-        name: 'returns',
-        label: t`Returns`,
-        icon: <IconBookmark />,
-        content: (
-          <ReturnOrderTable
-            customerId={shipment.order_detail?.customer}
-            shipmentId={shipment.pk}
-          />
-        )
-      },
+
       ParametersPanel({
         model_type: ModelType.salesordershipment,
         model_id: shipment.pk

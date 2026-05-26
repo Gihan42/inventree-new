@@ -52,7 +52,6 @@ import { ContactTable } from '../../tables/company/ContactTable';
 import { ManufacturerPartTable } from '../../tables/purchasing/ManufacturerPartTable';
 import { PurchaseOrderTable } from '../../tables/purchasing/PurchaseOrderTable';
 import { SupplierPartTable } from '../../tables/purchasing/SupplierPartTable';
-import { ReturnOrderTable } from '../../tables/sales/ReturnOrderTable';
 import { SalesOrderTable } from '../../tables/sales/SalesOrderTable';
 import { StockItemTable } from '../../tables/stock/StockItemTable';
 
@@ -226,17 +225,7 @@ export default function CompanyDetail(props: Readonly<CompanyDetailProps>) {
         hidden: !company?.is_customer,
         content: company?.pk && <SalesOrderTable customerId={company.pk} />
       },
-      {
-        name: 'return-orders',
-        label: t`Return Orders`,
-        icon: <IconTruckReturn />,
-        hidden: !company?.is_customer,
-        content: company.pk ? (
-          <ReturnOrderTable customerId={company.pk} />
-        ) : (
-          <Skeleton />
-        )
-      },
+
       {
         name: 'assigned-stock',
         label: t`Assigned Stock`,
