@@ -1834,6 +1834,10 @@ class SalesOrderAllocationSerializer(
                     if alloc.pk == instance.pk:
                         instance.sales_qty = alloc_sales
                         instance.actual_returned_qty = alloc_returned
+                        if 'sales_qty' in validated_data:
+                            validated_data['sales_qty'] = alloc_sales
+                        if 'actual_returned_qty' in validated_data:
+                            validated_data['actual_returned_qty'] = alloc_returned
                     else:
                         alloc.sales_qty = alloc_sales
                         alloc.actual_returned_qty = alloc_returned

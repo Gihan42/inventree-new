@@ -3154,4 +3154,93 @@ class ShipmentShopAPITest(InvenTreeAPITestCase):
         # Try to decrease actual_returned_qty to 0 (diff = -3). This should raise a validation error
         self.patch(allocation_detail_url, {'actual_returned_qty': 0}, expected_code=400)
 
+    def test_multiple_allocations_sales_and_return_quantities(self):
+        """Test updating sales and return quantities when a part is allocated to multiple shops."""
+        shipment = models.SalesOrderShipment.objects.first()
+        order = shipment.order
+        part = Part.objects.first()
+        line = models.SalesOrderLineItem.objects.create(
+            order=order,
+            part=part,
+            quantity=200,
+        )
+        stock_item = StockItem.objects.create(
+            part=part,
+            quantity=200,
+            location=None
+        )
+
+        shop1 = models.ShipmentShop.objects.create(
+            shipment=shipment,
+            name='Shop 1',
+            address='Address 1',
+        )
+        shop2 = models.ShipmentShop.objects.create(
+            shipment=shipment,
+            name='Shop 2',
+            address='Address 2',
+        )
+
+        # Allocate 100 to shop 1 and 100 to shop 2
+        alloc1 = models.SalesOrderAllocation.objects.create(
+            line=line,
+            shipment=shipment,
+            item=stock_item,
+            quantity=100,
+            shop=shop1,
+        )
+        alloc2 = models.SalesOrderAllocation.objects.create(
+            line=line,
+            shipment=shipment,
+            item=stock_item,
+            quantity=100,
+            shop=shop2,
+        )
+
+        # Ensure they are ordered correctly
+        all_allocs = list(models.SalesOrderAllocation.objects.filter(
+            shipment=shipment,
+            item__part=part
+        ).order_by('id'))
+        
+        primary_alloc = all_allocs[0]
+        secondary_alloc = all_allocs[1]
+
+        primary_url = reverse('api-so-allocation-detail', kwargs={'pk': primary_alloc.pk})
+        secondary_url = reverse('api-so-allocation-detail', kwargs={'pk': secondary_alloc.pk})
+
+        # Initially, the representation of primary allocation should show total allocated qty
+        res = self.get(primary_url, expected_code=200)
+        self.assertEqual(res.data['sales_qty'], 200)
+        self.assertEqual(res.data['actual_returned_qty'], 0)
+
+        # Update via the API: set sales_qty to 190 and actual_returned_qty to 8
+        res = self.patch(primary_url, {'sales_qty': 190, 'actual_returned_qty': 8}, expected_code=200)
+
+        # The primary allocation representation should show the total distributed values
+        self.assertEqual(res.data['sales_qty'], 190)
+        self.assertEqual(res.data['actual_returned_qty'], 8)
+
+        # Retrieve them from db and verify database values are proportionally distributed (95 and 4 each)
+        primary_alloc.refresh_from_db()
+        secondary_alloc.refresh_from_db()
+
+        self.assertEqual(primary_alloc.sales_qty, 95)
+        self.assertEqual(primary_alloc.actual_returned_qty, 4)
+        self.assertEqual(secondary_alloc.sales_qty, 95)
+        self.assertEqual(secondary_alloc.actual_returned_qty, 4)
+
+        # Re-fetch from list or detail endpoints and verify the correct total/individual representations are returned
+        res_primary = self.get(primary_url, expected_code=200)
+        res_secondary = self.get(secondary_url, expected_code=200)
+
+        # Primary represents the total
+        self.assertEqual(res_primary.data['sales_qty'], 190)
+        self.assertEqual(res_primary.data['actual_returned_qty'], 8)
+
+        # Secondary represents 0
+        self.assertEqual(res_secondary.data['sales_qty'], 0)
+        self.assertEqual(res_secondary.data['actual_returned_qty'], 0)
+
+
 
