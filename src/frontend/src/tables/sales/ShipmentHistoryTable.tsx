@@ -156,8 +156,9 @@ export default function ShipmentHistoryTable({
       if (!partId) return;
 
       const allocated = Number(alloc.quantity || 0);
-      const isInitialState = alloc.is_initial !== false;
-      const sales = isInitialState ? allocated : Number(alloc.sales_qty || 0);
+      const isClosed = selectedShipment?.metadata?.closed === true;
+      const hasExplicit = alloc.sales_qty > 0 || alloc.actual_returned_qty > 0;
+      const sales = (hasExplicit || isClosed) ? Number(alloc.sales_qty || 0) : 0;
       const returned = Number(alloc.actual_returned_qty || 0);
 
       if (!groups[partId]) {
@@ -414,7 +415,7 @@ export default function ShipmentHistoryTable({
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Sales Qty`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right', width: '140px' }}>{t`Returned Qty`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Variance`}</Table.Th>
-                  {canUpdateQty && <Table.Th style={{ width: '60px' }} />}
+                  {canUpdateQty && selectedShipment?.metadata?.closed !== true && <Table.Th style={{ width: '60px' }} />}
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -474,7 +475,7 @@ export default function ShipmentHistoryTable({
                       <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
                         <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
                           <Text fw={600}>{sales}</Text>
-                          {canUpdateQty && (
+                          {canUpdateQty && selectedShipment?.metadata?.closed !== true && (
                             <Popover
                               width={200}
                               position="bottom"
@@ -518,7 +519,7 @@ export default function ShipmentHistoryTable({
                         </Group>
                       </Table.Td>
                       <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
-                        {canUpdateQty ? (
+                        {canUpdateQty && selectedShipment?.metadata?.closed !== true ? (
                           <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
                             <NumberInput
                               value={currentTempReturned}
@@ -554,7 +555,7 @@ export default function ShipmentHistoryTable({
                           {varianceStr}
                         </Badge>
                       </Table.Td>
-                      {canUpdateQty && (
+                      {canUpdateQty && selectedShipment?.metadata?.closed !== true && (
                         <Table.Td>
                           <ActionIcon
                              size="xs"

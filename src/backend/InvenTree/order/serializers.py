@@ -1451,8 +1451,9 @@ class SalesOrderShipmentSerializer(
         total = 0
         for alloc in allocations:
             allocated = float(alloc.quantity or 0)
-            is_initial = not alloc.sales_qty and not alloc.actual_returned_qty
-            sales = allocated if is_initial else float(alloc.sales_qty or 0)
+            is_closed = instance.metadata.get('closed', False) if instance.metadata else False
+            has_explicit = alloc.sales_qty or alloc.actual_returned_qty
+            sales = float(alloc.sales_qty or 0) if (has_explicit or is_closed) else 0.0
             returned = float(alloc.actual_returned_qty or 0)
             variance = (sales + returned) - allocated
             total += variance
@@ -1573,7 +1574,12 @@ class SalesOrderAllocationSerializer(
             
         primary_alloc = all_allocs[0]
         has_explicit_sales_or_returned = any(alloc.sales_qty or alloc.actual_returned_qty for alloc in all_allocs)
-        data['is_initial'] = not has_explicit_sales_or_returned
+        
+        is_closed = False
+        if instance.shipment and instance.shipment.metadata:
+            is_closed = instance.shipment.metadata.get('closed', False)
+            
+        data['is_initial'] = not has_explicit_sales_or_returned and not is_closed
         
         if instance.pk == primary_alloc.pk:
             # This is the primary allocation. It represents the total for the part.
@@ -1587,9 +1593,9 @@ class SalesOrderAllocationSerializer(
                 total_sales += alloc.sales_qty
                 total_returned += alloc.actual_returned_qty
                 
-            if not has_explicit_sales_or_returned:
-                # Default to the total allocated quantity
-                data['sales_qty'] = int(float(total_allocated))
+            if not has_explicit_sales_or_returned and not is_closed:
+                # Default to 0 sales_qty initially, as requested by the user
+                data['sales_qty'] = 0
                 data['actual_returned_qty'] = 0
             else:
                 data['sales_qty'] = int(float(total_sales))
@@ -1804,7 +1810,7 @@ class SalesOrderAllocationSerializer(
             
             has_explicit = any(alloc.sales_qty or alloc.actual_returned_qty for alloc in all_allocs)
             if not has_explicit:
-                total_old_sales = total_allocated
+                total_old_sales = 0
                 total_old_returned = 0
                 
             new_sales_qty = validated_data.get('sales_qty', None)

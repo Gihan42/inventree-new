@@ -15,7 +15,7 @@ import useTable from '@lib/hooks/UseTable';
 import type { TableFilter } from '@lib/types/Filters';
 import type { StockOperationProps } from '@lib/types/Forms';
 import type { TableColumn } from '@lib/types/Tables';
-import { Alert } from '@mantine/core';
+import { Alert, Badge } from '@mantine/core';
 import { IconCircleX, IconTruckDelivery } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
 import { formatDate } from '../../defaults/formatters';
@@ -198,6 +198,43 @@ export default function SalesOrderAllocationTable({
         sortable: false,
         render: (record: any) => {
           return record.shop_detail?.name ?? t`No shop`;
+        }
+      },
+      {
+        accessor: 'return_qty',
+        title: t`Returned Qty`,
+        sortable: true,
+        switchable: true
+      },
+      {
+        accessor: 'sales_qty',
+        title: t`Sales Qty`,
+        sortable: true,
+        switchable: true,
+        render: (record: any) => {
+          const isClosed = record.shipment_detail?.metadata?.closed === true;
+          const hasExplicit = record.sales_qty > 0 || record.actual_returned_qty > 0;
+          return (hasExplicit || isClosed) ? Number(record.sales_qty || 0) : 0;
+        }
+      },
+      {
+        accessor: 'variance',
+        title: t`Variance`,
+        sortable: false,
+        switchable: true,
+        render: (record: any) => {
+          const isClosed = record.shipment_detail?.metadata?.closed === true;
+          const hasExplicit = record.sales_qty > 0 || record.actual_returned_qty > 0;
+          const sales = (hasExplicit || isClosed) ? Number(record.sales_qty || 0) : 0;
+          const returned = Number(record.actual_returned_qty || 0);
+          const variance = (sales + returned) - Number(record.quantity || 0);
+          const varianceStr = variance > 0 ? `+${variance}` : `${variance}`;
+          const color = variance < 0 ? 'red' : variance > 0 ? 'teal' : 'gray';
+          return (
+            <Badge color={color} variant="light">
+              {varianceStr}
+            </Badge>
+          );
         }
       },
       {

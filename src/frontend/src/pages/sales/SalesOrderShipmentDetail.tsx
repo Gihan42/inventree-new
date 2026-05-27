@@ -17,7 +17,8 @@ import {
   Button,
   Modal,
   NumberInput,
-  ActionIcon
+  ActionIcon,
+  Alert
 } from '@mantine/core';
 import {
   IconBookmark,
@@ -86,10 +87,12 @@ import { api } from '../../App';
 
 export function ShipmentDeliveryBreakdown({
   shipmentId,
-  isPending
+  isPending,
+  isClosed = false
 }: Readonly<{
   shipmentId: number;
   isPending: boolean;
+  isClosed?: boolean;
 }>) {
   const [shops, setShops] = useState<any[]>([]);
   const [allocations, setAllocations] = useState<any[]>([]);
@@ -310,6 +313,23 @@ export function ShipmentDeliveryBreakdown({
       </Modal>
 
       <Stack gap="lg">
+        {isClosed && (
+          <Alert color="teal" icon={<IconCircleCheck size={20} />} title={t`Closed Shipment`}>
+            {t`This shipment has been submitted and closed. All shop assignments, sales quantities, and return quantities are finalized.`}
+          </Alert>
+        )}
+        {!isClosed && !isPending && (
+          <Paper p="md" withBorder radius="md" style={{ background: 'rgba(252, 196, 25, 0.05)', border: '1px solid #ffd8a8' }}>
+            <Group justify="space-between" align="center">
+              <Stack gap={2}>
+                <Text fw={600} size="sm" style={{ color: '#d9480f' }}>{t`Ongoing Delivery Breakdown`}</Text>
+                <Text size="xs" c="dimmed">
+                  {t`Please assign items to shops, specify returns, and review quantities. Once finalized, click "Submit & Close Shipment" in the actions menu above.`}
+                </Text>
+              </Stack>
+            </Group>
+          </Paper>
+        )}
         <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg">
           {/* Progress Card */}
           <Card
@@ -384,14 +404,16 @@ export function ShipmentDeliveryBreakdown({
                 <IconBuildingStore size={22} style={{ color: '#4dabf7' }} />
                 {t`Shop Assignments`}
               </Text>
-              <Button
-                size="xs"
-                variant="outline"
-                leftSection={<IconBuildingStore size={14} />}
-                onClick={() => setShopsModalOpen(true)}
-              >
-                {t`Manage Shops`}
-              </Button>
+              {!isClosed && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  leftSection={<IconBuildingStore size={14} />}
+                  onClick={() => setShopsModalOpen(true)}
+                >
+                  {t`Manage Shops`}
+                </Button>
+              )}
             </Group>
             <Divider />
             
@@ -467,9 +489,11 @@ export function ShipmentDeliveryBreakdown({
                           <Table.Tr>
                             <Table.Th style={{ fontSize: '11px' }}>{t`Stock Item`}</Table.Th>
                             <Table.Th style={{ fontSize: '11px' }}>{t`Serial/Batch`}</Table.Th>
-                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Quantity`}</Table.Th>
-                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Returned`}</Table.Th>
-                            {isPending && <Table.Th style={{ width: '80px' }} />}
+                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Returned Qty`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Sales Qty`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Variance`}</Table.Th>
+                            {!isClosed && <Table.Th style={{ width: '80px' }} />}
                           </Table.Tr>
                         </Table.Thead>
                         <Table.Tbody>
@@ -500,37 +524,19 @@ export function ShipmentDeliveryBreakdown({
                               </Table.Td>
                               <Table.Td style={{ fontSize: '12px', textAlign: 'right' }}>
                                 {editingAllocationId === alloc.pk ? (
-                                  <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
-                                    <NumberInput
-                                      value={editingQty}
-                                      onChange={(val) => setEditingQty(Number(val))}
-                                      min={0.01}
-                                      max={getMaxQtyForEdit(alloc)}
-                                      step={1}
-                                      size="xs"
-                                      style={{ width: '80px' }}
-                                    />
-                                    <ActionIcon
-                                      size="xs"
-                                      color="green"
-                                      variant="subtle"
-                                      onClick={() => handleUpdateQty(alloc.pk, editingQty)}
-                                    >
-                                      <IconCheck size={14} />
-                                    </ActionIcon>
-                                    <ActionIcon
-                                      size="xs"
-                                      color="red"
-                                      variant="subtle"
-                                      onClick={() => setEditingAllocationId(null)}
-                                    >
-                                      <IconX size={14} />
-                                    </ActionIcon>
-                                  </Group>
+                                  <NumberInput
+                                    value={editingQty}
+                                    onChange={(val) => setEditingQty(Number(val))}
+                                    min={0.01}
+                                    max={getMaxQtyForEdit(alloc)}
+                                    step={1}
+                                    size="xs"
+                                    style={{ width: '80px', display: 'inline-block' }}
+                                  />
                                 ) : (
                                   <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
                                     <Text fw={600}>{alloc.quantity}</Text>
-                                    {isPending && (
+                                    {!isClosed && (
                                       <ActionIcon
                                         size="xs"
                                         variant="subtle"
@@ -576,7 +582,7 @@ export function ShipmentDeliveryBreakdown({
       </SimpleGrid>
 
       {/* Unassigned Stock Items Panel */}
-      {unassignedAllocations.length > 0 ? (
+      {!isClosed && unassignedAllocations.length > 0 ? (
         <Card
           shadow="sm"
           padding="lg"
@@ -598,7 +604,7 @@ export function ShipmentDeliveryBreakdown({
                 </Text>
               </div>
             </Group>
-            {isPending && shops.length > 0 && (
+            {isPending && !isClosed && shops.length > 0 && (
               <Group gap="xs" align="center" style={{ flexWrap: 'nowrap' }}>
                 <Text size="xs" fw={500} c="dimmed" style={{ whiteSpace: 'nowrap' }}>{t`Quick Assign to Shop`}:</Text>
                 <Select
@@ -798,6 +804,27 @@ export default function SalesOrderShipmentDetail() {
 
   const isPending = useMemo(() => !shipment.shipment_date, [shipment]);
 
+  const handleCloseShipment = () => {
+    const confirmClose = window.confirm(
+      t`Are you sure you want to submit and close this shipment? This will finalize all quantities and disable further editing.`
+    );
+    if (!confirmClose) return;
+
+    api.patch(apiUrl(ApiEndpoints.sales_order_shipment_list, shipment.pk), {
+      metadata: {
+        ...shipment.metadata,
+        closed: true
+      }
+    })
+      .then(() => {
+        refreshShipment();
+        window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+      })
+      .catch((err) => {
+        console.error(err);
+      });
+  };
+
   const isChecked = useMemo(() => !!shipment.checked_by, [shipment]);
 
   const detailsPanel = useMemo(() => {
@@ -986,6 +1013,7 @@ export default function SalesOrderShipmentDetail() {
           <ShipmentDeliveryBreakdown
             shipmentId={Number(id)}
             isPending={isPending}
+            isClosed={shipment.metadata?.closed === true}
           />
         )
       },
@@ -1092,10 +1120,16 @@ export default function SalesOrderShipmentDetail() {
         visible={isPending && !isChecked}
       />,
       <DetailsBadge
-        key='shipped'
-        label={t`Shipped`}
-        color='green'
-        visible={!isPending}
+        key='ongoing'
+        label={t`Ongoing`}
+        color='orange'
+        visible={!isPending && shipment.metadata?.closed !== true}
+      />,
+      <DetailsBadge
+        key='closed'
+        label={t`Closed`}
+        color='teal'
+        visible={!isPending && shipment.metadata?.closed === true}
       />,
       <DetailsBadge
         key='delivered'
@@ -1122,6 +1156,19 @@ export default function SalesOrderShipmentDetail() {
           completeShipment.open();
         }}
       />,
+      <Button
+        key='close-shipment'
+        radius='sm'
+        p='xs'
+        color='teal'
+        leftSection={<IconCheck size={16} />}
+        hidden={isPending || shipment.metadata?.closed === true}
+        onClick={() => {
+          handleCloseShipment();
+        }}
+      >
+        {t`Submit & Close Shipment`}
+      </Button>,
       <AdminButton model={ModelType.salesordershipment} id={shipment.pk} />,
       <BarcodeActionDropdown
         key='barcode'
