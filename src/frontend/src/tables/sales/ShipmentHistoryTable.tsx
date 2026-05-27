@@ -19,6 +19,7 @@ import { InvenTreeTable } from '../InvenTreeTable';
 import { DateColumn } from '../ColumnRenderers';
 import { api } from '../../App';
 import { type RowAction } from '@lib/components/RowActions';
+import { useNavigate } from 'react-router-dom';
 
 export default function ShipmentHistoryTable({
   shipmentId,
@@ -30,6 +31,8 @@ export default function ShipmentHistoryTable({
   const table = useTable(
     !!shipmentId ? `shipment-history-${shipmentId}` : 'shipment-history-global'
   );
+
+  const navigate = useNavigate();
 
   const user = useUserState();
   const canUpdateQty = user.hasChangeRole(UserRoles.sales_order);
@@ -476,45 +479,21 @@ export default function ShipmentHistoryTable({
                         <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
                           <Text fw={600}>{sales}</Text>
                           {canUpdateQty && selectedShipment?.metadata?.closed !== true && (
-                            <Popover
-                              width={200}
-                              position="bottom"
-                              withArrow
-                              shadow="md"
-                              trapFocus
-                            >
-                              <Popover.Target>
-                                <Tooltip label={t`Add Sale`}>
-                                  <ActionIcon size="xs" color="blue" variant="subtle">
-                                    <IconPlus size={14} />
-                                  </ActionIcon>
-                                </Tooltip>
-                              </Popover.Target>
-                              <Popover.Dropdown>
-                                <Stack gap="xs">
-                                  <Text size="xs" fw={600}>{t`Record New Sale`}</Text>
-                                  <NumberInput
-                                    placeholder={t`Sale Qty`}
-                                    value={saleIncrements[group.part_detail?.pk] || 1}
-                                    onChange={(val) => setSaleIncrements(prev => ({
-                                      ...prev,
-                                      [group.part_detail?.pk]: Number(val || 1)
-                                    }))}
-                                    min={1}
-                                    step={1}
-                                    size="xs"
-                                  />
-                                  <Button
-                                    size="xs"
-                                    color="green"
-                                    loading={savingPartId === group.part_detail?.pk}
-                                    onClick={() => handleAddSale(group.allocations[0], sales, saleIncrements[group.part_detail?.pk] || 1, group.part_detail?.pk)}
-                                  >
-                                    {t`Add`}
-                                  </Button>
-                                </Stack>
-                              </Popover.Dropdown>
-                            </Popover>
+                            <Tooltip label={t`Add Sale in Delivery Breakdown`}>
+                              <ActionIcon
+                                size="xs"
+                                color="blue"
+                                variant="subtle"
+                                onClick={() => {
+                                  setModalOpen(false);
+                                  setSelectedShipment(null);
+                                  setStockItemSearch('');
+                                  navigate(`/sales/shipment/${selectedShipment?.pk}/breakdown#part-${group.part_detail?.pk}`);
+                                }}
+                              >
+                                <IconPlus size={14} />
+                              </ActionIcon>
+                            </Tooltip>
                           )}
                         </Group>
                       </Table.Td>

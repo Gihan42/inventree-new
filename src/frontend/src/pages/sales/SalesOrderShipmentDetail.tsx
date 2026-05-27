@@ -30,12 +30,10 @@ import {
   IconAlertCircle,
   IconTruckDelivery,
   IconCheck,
-  IconX,
-  IconEdit,
   IconHistory
 } from '@tabler/icons-react';
 import { useMemo, useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 
 import { ApiEndpoints } from '@lib/enums/ApiEndpoints';
 import { ModelType } from '@lib/enums/ModelType';
@@ -106,15 +104,70 @@ export function ShipmentDeliveryBreakdown({
   // assigningQuantities handles the split quantity NumberInput in the unassigned list
   const [assigningQuantities, setAssigningQuantities] = useState<Record<number, number>>({});
 
-  // inline edit state
-  const [editingAllocationId, setEditingAllocationId] = useState<number | null>(null);
-  const [editingQty, setEditingQty] = useState<number>(0);
+
 
   const [shopsModalOpen, setShopsModalOpen] = useState(false);
 
   // Track selected shop for quick assignment
   const [quickAssignShop, setQuickAssignShop] = useState<string | null>(null);
   const [bulkAssigning, setBulkAssigning] = useState(false);
+
+  const [tempReturnedQtys, setTempReturnedQtys] = useState<Record<number, number>>({});
+  const [tempSalesQtys, setTempSalesQtys] = useState<Record<number, number>>({});
+
+  const handleUpdateAllocation = (
+    alloc: any,
+    newReturnedQty: number | null,
+    newSalesQty: number | null
+  ) => {
+    if (!alloc?.pk) return;
+    setAssigningId(alloc.pk);
+
+    const patchData: any = {};
+    if (newReturnedQty !== null) patchData.actual_returned_qty = newReturnedQty;
+    if (newSalesQty !== null) patchData.sales_qty = newSalesQty;
+
+    api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), patchData)
+      .then(() => {
+        setRefreshCount((prev) => prev + 1);
+        window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+      })
+      .catch((err) => {
+        console.error(err);
+      })
+      .finally(() => {
+        setAssigningId(null);
+      });
+  };
+
+  const location = useLocation();
+  const highlightPartId = useMemo(() => {
+    const hash = location.hash;
+    if (hash.startsWith('#part-')) {
+      return Number(hash.substring(6));
+    }
+    return null;
+  }, [location.hash]);
+
+  useEffect(() => {
+    if (highlightPartId) {
+      const timer = setTimeout(() => {
+        window.history.replaceState(null, '', window.location.pathname);
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightPartId]);
+
+  useEffect(() => {
+    if (highlightPartId) {
+      setTimeout(() => {
+        const element = document.getElementById(`part-row-${highlightPartId}`);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 300);
+    }
+  }, [highlightPartId]);
 
   useEffect(() => {
     const handleRefresh = () => {
@@ -168,14 +221,7 @@ export function ShipmentDeliveryBreakdown({
     };
   }, [shipmentId, refreshCount]);
 
-  const getMaxQtyForEdit = (alloc: any) => {
-    // Find unassigned allocations of same line, shipment and item
-    const unassignedSameItem = allocations.filter(
-      (a) => !a.shop && a.line === alloc.line && a.item === alloc.item
-    );
-    const unassignedTotal = unassignedSameItem.reduce((sum, a) => sum + (a.quantity || 0), 0);
-    return (alloc.quantity || 0) + unassignedTotal;
-  };
+
 
   const handleAssign = (allocationId: number, shopIdStr: string) => {
     const shopId = Number(shopIdStr);
@@ -246,24 +292,7 @@ export function ShipmentDeliveryBreakdown({
       });
   };
 
-  const handleUpdateQty = (allocationId: number, newQty: number) => {
-    if (newQty <= 0) return;
 
-    setAssigningId(allocationId);
-    api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, allocationId), {
-      quantity: newQty
-    })
-      .then(() => {
-        setRefreshCount((prev) => prev + 1);
-        setEditingAllocationId(null);
-      })
-      .catch((err) => {
-        console.error(err);
-      })
-      .finally(() => {
-        setAssigningId(null);
-      });
-  };
 
   if (loading) {
     return <Skeleton height={200} radius="md" animate />;
@@ -309,7 +338,7 @@ export function ShipmentDeliveryBreakdown({
         title={t`Manage Delivery Shops`}
         size="75%"
       >
-        <ShipmentShopTable shipmentId={shipmentId} allowEdit={isPending} />
+        <ShipmentShopTable shipmentId={shipmentId} allowEdit={!isClosed} />
       </Modal>
 
       <Stack gap="lg">
@@ -422,7 +451,7 @@ export function ShipmentDeliveryBreakdown({
                 <Stack align="center" gap="xs">
                   <IconBuildingStore size={40} style={{ opacity: 0.4 }} />
                   <Text size="sm" c="dimmed">{t`No delivery shops registered for this shipment.`}</Text>
-                  {isPending && (
+                  {!isClosed && (
                     <Button
                       size="xs"
                       variant="light"
@@ -484,78 +513,145 @@ export function ShipmentDeliveryBreakdown({
                         {t`No items assigned to this shop yet.`}
                       </Text>
                     ) : (
-                      <Table mt="sm" verticalSpacing="xs" striped highlightOnHover>
+                      <div style={{ overflowX: 'auto', width: '100%' }}>
+                        <Table mt="sm" verticalSpacing="xs" striped highlightOnHover style={{ minWidth: '680px' }}>
                         <Table.Thead>
                           <Table.Tr>
-                            <Table.Th style={{ fontSize: '11px' }}>{t`Stock Item`}</Table.Th>
-                            <Table.Th style={{ fontSize: '11px' }}>{t`Serial/Batch`}</Table.Th>
-                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
-                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Returned Qty`}</Table.Th>
-                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Sales Qty`}</Table.Th>
-                            <Table.Th style={{ fontSize: '11px', textAlign: 'right' }}>{t`Variance`}</Table.Th>
-                            {!isClosed && <Table.Th style={{ width: '80px' }} />}
+                            <Table.Th style={{ fontSize: '11px', minWidth: '130px' }}>{t`Stock Item`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px', minWidth: '80px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px', minWidth: '110px', textAlign: 'right' }}>{t`Sales Qty`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px', minWidth: '110px', textAlign: 'right' }}>{t`Return Qty`}</Table.Th>
+                            <Table.Th style={{ fontSize: '11px', minWidth: '80px', textAlign: 'right' }}>{t`Variance`}</Table.Th>
+                            {!isClosed && <Table.Th style={{ minWidth: '80px' }} />}
                           </Table.Tr>
                         </Table.Thead>
                         <Table.Tbody>
-                          {assigned.map((alloc) => (
-                            <Table.Tr key={alloc.pk}>
+                          {assigned.map((alloc) => {
+                            const salesVal = tempSalesQtys[alloc.pk] !== undefined ? tempSalesQtys[alloc.pk] : Number(alloc.sales_qty || 0);
+                            const returnedVal = tempReturnedQtys[alloc.pk] !== undefined ? tempReturnedQtys[alloc.pk] : Number(alloc.actual_returned_qty || 0);
+                            const variance = (salesVal + returnedVal) - Number(alloc.quantity || 0);
+                            const varianceStr = variance > 0 ? `+${variance}` : `${variance}`;
+                            const varianceColor = variance < 0 ? 'red' : variance > 0 ? 'teal' : 'gray';
+                            return (
+                            <Table.Tr
+                              key={alloc.pk}
+                              id={`part-row-${alloc.part_detail?.pk}`}
+                              style={{
+                                transition: 'background-color 0.8s ease',
+                                backgroundColor: alloc.part_detail?.pk === highlightPartId ? 'rgba(255, 192, 120, 0.25)' : undefined
+                              }}
+                            >
+                              {/* Stock Item */}
                               <Table.Td style={{ fontSize: '12px' }}>
                                 <Text fw={500} size="xs">
                                   {alloc.part_detail?.name || t`Unknown Stock Item`}
                                 </Text>
                                 {alloc.part_detail?.IPN && (
-                                  <Text size="10px" c="dimmed">
-                                    IPN: {alloc.part_detail.IPN}
-                                  </Text>
+                                  <Text size="10px" c="dimmed">IPN: {alloc.part_detail.IPN}</Text>
                                 )}
-                              </Table.Td>
-                              <Table.Td style={{ fontSize: '12px' }}>
                                 {alloc.serial ? (
-                                  <Badge size="xs" variant="outline" color="blue">
-                                    #{alloc.serial}
-                                  </Badge>
+                                  <Badge size="xs" variant="outline" color="blue">#{alloc.serial}</Badge>
                                 ) : alloc.item_detail?.batch ? (
-                                  <Badge size="xs" variant="outline" color="gray">
-                                    Batch: {alloc.item_detail.batch}
-                                  </Badge>
-                                ) : (
-                                  <Text size="xs" c="dimmed">---</Text>
-                                )}
+                                  <Badge size="xs" variant="outline" color="gray">Batch: {alloc.item_detail.batch}</Badge>
+                                ) : null}
                               </Table.Td>
+
+                              {/* Allocated Qty — read-only */}
                               <Table.Td style={{ fontSize: '12px', textAlign: 'right' }}>
-                                {editingAllocationId === alloc.pk ? (
-                                  <NumberInput
-                                    value={editingQty}
-                                    onChange={(val) => setEditingQty(Number(val))}
-                                    min={0.01}
-                                    max={getMaxQtyForEdit(alloc)}
-                                    step={1}
-                                    size="xs"
-                                    style={{ width: '80px', display: 'inline-block' }}
-                                  />
-                                ) : (
-                                  <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
-                                    <Text fw={600}>{alloc.quantity}</Text>
-                                    {!isClosed && (
+                                <Badge color="indigo" variant="light" size="sm">{alloc.quantity}</Badge>
+                              </Table.Td>
+
+                              {/* Sales Qty — editable */}
+                              <Table.Td style={{ fontSize: '12px', textAlign: 'right' }}>
+                                {!isClosed ? (
+                                  <Group gap={4} justify="flex-end" style={{ flexWrap: 'nowrap' }}>
+                                    <NumberInput
+                                      value={salesVal}
+                                      onChange={(val) => {
+                                        setTempSalesQtys((prev) => ({
+                                          ...prev,
+                                          [alloc.pk]: Number(val || 0)
+                                        }));
+                                      }}
+                                      min={0}
+                                      step={1}
+                                      size="xs"
+                                      style={{ width: '70px' }}
+                                    />
+                                    {tempSalesQtys[alloc.pk] !== undefined && tempSalesQtys[alloc.pk] !== Number(alloc.sales_qty || 0) && (
                                       <ActionIcon
                                         size="xs"
-                                        variant="subtle"
-                                        color="blue"
+                                        color="green"
+                                        variant="light"
+                                        loading={assigningId === alloc.pk}
                                         onClick={() => {
-                                          setEditingAllocationId(alloc.pk);
-                                          setEditingQty(alloc.quantity);
+                                          handleUpdateAllocation(alloc, null, tempSalesQtys[alloc.pk]);
+                                          setTempSalesQtys((prev) => {
+                                            const next = { ...prev };
+                                            delete next[alloc.pk];
+                                            return next;
+                                          });
                                         }}
                                       >
-                                        <IconEdit size={14} />
+                                        <IconCheck size={14} />
                                       </ActionIcon>
                                     )}
                                   </Group>
+                                ) : (
+                                  <Text fw={600} size="xs">{salesVal}</Text>
                                 )}
                               </Table.Td>
-                              <Table.Td style={{ fontSize: '12px', textAlign: 'right' }} fw={600}>
-                                {alloc.return_qty || 0}
+
+                              {/* Return Qty — editable */}
+                              <Table.Td style={{ fontSize: '12px', textAlign: 'right' }}>
+                                {!isClosed ? (
+                                  <Group gap={4} justify="flex-end" style={{ flexWrap: 'nowrap' }}>
+                                    <NumberInput
+                                      value={returnedVal}
+                                      onChange={(val) => {
+                                        setTempReturnedQtys((prev) => ({
+                                          ...prev,
+                                          [alloc.pk]: Number(val || 0)
+                                        }));
+                                      }}
+                                      min={0}
+                                      step={1}
+                                      size="xs"
+                                      style={{ width: '70px' }}
+                                    />
+                                    {tempReturnedQtys[alloc.pk] !== undefined && tempReturnedQtys[alloc.pk] !== Number(alloc.actual_returned_qty || 0) && (
+                                      <ActionIcon
+                                        size="xs"
+                                        color="green"
+                                        variant="light"
+                                        loading={assigningId === alloc.pk}
+                                        onClick={() => {
+                                          handleUpdateAllocation(alloc, tempReturnedQtys[alloc.pk], null);
+                                          setTempReturnedQtys((prev) => {
+                                            const next = { ...prev };
+                                            delete next[alloc.pk];
+                                            return next;
+                                          });
+                                        }}
+                                      >
+                                        <IconCheck size={14} />
+                                      </ActionIcon>
+                                    )}
+                                  </Group>
+                                ) : (
+                                  <Text fw={600} size="xs">{returnedVal}</Text>
+                                )}
                               </Table.Td>
-                              {isPending && (
+
+                              {/* Variance */}
+                              <Table.Td style={{ fontSize: '12px', textAlign: 'right' }}>
+                                <Badge color={varianceColor} variant="light" size="sm">
+                                  {varianceStr}
+                                </Badge>
+                              </Table.Td>
+
+                              {/* Unassign */}
+                              {!isClosed && (
                                 <Table.Td style={{ textAlign: 'right' }}>
                                   <Button
                                     size="xs"
@@ -569,9 +665,11 @@ export function ShipmentDeliveryBreakdown({
                                 </Table.Td>
                               )}
                             </Table.Tr>
-                          ))}
+                            );
+                          })}
                         </Table.Tbody>
                       </Table>
+                      </div>
                     )}
                   </Paper>
                 );
@@ -604,7 +702,7 @@ export function ShipmentDeliveryBreakdown({
                 </Text>
               </div>
             </Group>
-            {isPending && !isClosed && shops.length > 0 && (
+            {!isClosed && shops.length > 0 && (
               <Group gap="xs" align="center" style={{ flexWrap: 'nowrap' }}>
                 <Text size="xs" fw={500} c="dimmed" style={{ whiteSpace: 'nowrap' }}>{t`Quick Assign to Shop`}:</Text>
                 <Select
@@ -637,7 +735,7 @@ export function ShipmentDeliveryBreakdown({
                 <Table.Th style={{ fontSize: '12px' }}>{t`Stock Item`}</Table.Th>
                 <Table.Th style={{ fontSize: '12px' }}>{t`Serial/Batch`}</Table.Th>
                 <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
-                {isPending && shops.length > 0 && (
+                {!isClosed && shops.length > 0 && (
                   <Table.Th style={{ fontSize: '12px', width: '380px' }}>
                     {quickAssignShop 
                       ? `${t`Assign to`} ${shops.find((s) => s.pk.toString() === quickAssignShop)?.name}` 
@@ -678,7 +776,7 @@ export function ShipmentDeliveryBreakdown({
                     <Table.Td style={{ textAlign: 'right' }} fw={600}>
                       {alloc.quantity}
                     </Table.Td>
-                    {isPending && shops.length > 0 && (
+                    {!isClosed && shops.length > 0 && (
                       <Table.Td>
                         <Group gap="xs" style={{ flexWrap: 'nowrap' }}>
                           <NumberInput

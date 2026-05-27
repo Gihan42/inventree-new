@@ -1601,25 +1601,27 @@ class SalesOrderAllocationSerializer(
                 data['sales_qty'] = int(float(total_sales))
                 data['actual_returned_qty'] = int(float(total_returned))
         else:
-            # Return 0 for secondary allocations to avoid multiplying sums
-            data['sales_qty'] = 0
-            data['actual_returned_qty'] = 0
+            # Return actual values for secondary allocations (shop wise)
+            data['sales_qty'] = int(float(instance.sales_qty or 0))
+            data['actual_returned_qty'] = int(float(instance.actual_returned_qty or 0))
             
         return data
 
     def run_validation(self, data=empty):
-        """Bypass model-level clean/choices validation when only updating return fields."""
-        is_return_only = False
-        if self.instance and data is not empty:
-            keys = set(data.keys())
-            if keys.issubset({'return_qty', 'actual_returned_qty', 'return_order', 'sales_qty', 'return_location', 'return_status'}):
-                is_return_only = True
+        """Bypass model-level clean/choices validation when updating existing allocations.
 
-        if is_return_only:
+        After shipment completion, stock items are owned by the customer.
+        The model-level clean() will fail validation on quantity/item checks.
+        We bypass InvenTree's full_clean() for all updates on existing allocations.
+        """
+        if self.instance and data is not empty:
+            # For any update on an existing allocation, bypass InvenTree's full_clean()
+            # which calls model.clean() and fails because item.quantity may be 0 after shipping.
             import rest_framework.serializers
             return rest_framework.serializers.ModelSerializer.run_validation(self, data)
 
         return super().run_validation(data)
+
 
     class Meta:
         """Metaclass options."""
@@ -1784,6 +1786,14 @@ class SalesOrderAllocationSerializer(
             self.fields['return_status'].choices = StockStatus.items()
         except Exception:
             pass
+
+        # Bypassing choices validation for item and shipment during updates.
+        # This resolves the 400 Bad Request error since completed/shipped stock items fail limit_choices_to.
+        if self.instance:
+            if 'item' in self.fields:
+                self.fields['item'].read_only = True
+            if 'shipment' in self.fields:
+                self.fields['shipment'].read_only = True
 
     def update(self, instance, validated_data):
         """Custom update to support splitting allocations across multiple shops."""
