@@ -70,7 +70,7 @@ export default function PartBuildAllocationsTable({
       {
         accessor: 'part_detail.IPN',
         defaultVisible: false,
-        title: t`Part IPN`
+        title: t`Stock Item IPN`
       },
       DescriptionColumn({
         accessor: 'build_detail.title'

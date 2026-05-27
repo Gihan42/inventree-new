@@ -19,17 +19,17 @@ test('Forms - Stock Item Validation', async ({ browser }) => {
   // Check for validation errors
   await page.getByText('Form Error').waitFor();
   await page.getByText('Errors exist for one or more form fields').waitFor();
-  await page.getByText('Valid part must be supplied').waitFor();
+  await page.getByText('Valid stock item must be supplied').waitFor();
 
   // Adjust other field - the errors should persist
   await page.getByLabel('text-field-batch', { exact: true }).fill('BATCH-123');
   await page.waitForTimeout(250);
 
-  await page.getByText('Valid part must be supplied').waitFor();
+  await page.getByText('Valid stock item must be supplied').waitFor();
 
   // Fill out fields
   await page.getByLabel('number-field-quantity').fill('-1');
-  await page.getByLabel('related-field-part').click();
+  await page.getByLabel('related-field-stock item').click();
   await page.getByRole('option', { name: /1551AGY/ }).click();
   await page.getByRole('button', { name: 'Submit' }).click();
 

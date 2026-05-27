@@ -108,7 +108,7 @@ function partTableColumns(): TableColumn[] {
         if (record.virtual) {
           return (
             <Text size='sm' c='dimmed' fs='italic'>
-              {t`Virtual part`}
+              {t`Virtual stock item`}
             </Text>
           );
         }
@@ -280,7 +280,7 @@ export function PartListTable({
 
   const importParts = useCreateApiFormModal({
     url: ApiEndpoints.import_session_list,
-    title: t`Import Parts`,
+    title: t`Import Stock Items`,
     fields: importSessionFields,
     onFormSuccess: (response: any) => {
       openImporter(response.pk, {
@@ -300,7 +300,7 @@ export function PartListTable({
 
   const newPart = useCreateApiFormModal({
     url: ApiEndpoints.part_list,
-    title: t`Add Part`,
+    title: t`Add Stock Item`,
     fields: newPartFields,
     initialData: initialPartData,
     follow: true,
@@ -313,7 +313,7 @@ export function PartListTable({
   const editPart = useEditApiFormModal({
     url: ApiEndpoints.part_list,
     pk: selectedPart.pk,
-    title: t`Edit Part`,
+    title: t`Edit Stock Item`,
     fields: usePartFields({ create: false }),
     onFormSuccess: table.refreshTable
   });
@@ -354,7 +354,7 @@ export function PartListTable({
 
   const duplicatePart = useCreateApiFormModal({
     url: ApiEndpoints.part_list,
-    title: t`Add Part`,
+    title: t`Add Stock Item`,
     fields: duplicatePartFields,
     initialData: {
       ...selectedPart,
@@ -411,7 +411,7 @@ export function PartListTable({
   const tableActions = useMemo(() => {
     return [
       <ActionDropdown
-        tooltip={t`Part Actions`}
+        tooltip={t`Stock Item Actions`}
         icon={<InvenTreeIcon icon='part' />}
         disabled={!table.hasSelectedRecords}
         position='bottom-start'
@@ -419,7 +419,7 @@ export function PartListTable({
           {
             name: t`Set Category`,
             icon: <InvenTreeIcon icon='category' />,
-            tooltip: t`Set category for selected parts`,
+            tooltip: t`Set category for selected stock items`,
             hidden: !user.hasChangeRole(UserRoles.part),
             disabled: !table.hasSelectedRecords,
             onClick: () => {
@@ -427,9 +427,9 @@ export function PartListTable({
             }
           },
           {
-            name: t`Order Parts`,
+            name: t`Order Stock Items`,
             icon: <IconShoppingCart color='blue' />,
-            tooltip: t`Order selected parts`,
+            tooltip: t`Order selected stock items`,
             hidden: !user.hasAddRole(UserRoles.purchase_order),
             onClick: () => {
               orderPartsWizard.openWizard();
@@ -439,28 +439,28 @@ export function PartListTable({
       />,
       <ActionDropdown
         key='add-parts-actions'
-        tooltip={t`Add Parts`}
+        tooltip={t`Add Stock Items`}
         position='bottom-start'
         icon={<IconPlus />}
         hidden={!user.hasAddRole(UserRoles.part)}
         actions={[
           {
-            name: t`Create Part`,
+            name: t`Create Stock Item`,
             icon: <IconPlus />,
-            tooltip: t`Create a new part`,
+            tooltip: t`Create a new stock item`,
             onClick: () => newPart.open()
           },
           {
             name: t`Import from File`,
             icon: <IconFileUpload />,
-            tooltip: t`Import parts from a file`,
+            tooltip: t`Import stock items from a file`,
             onClick: () => importParts.open(),
             hidden: !enableImport
           },
           {
             name: t`Import from Supplier`,
             icon: <IconPackageImport />,
-            tooltip: t`Import parts from a supplier plugin`,
+            tooltip: t`Import stock items from a supplier plugin`,
             hidden: !enableImport || supplierPlugins.length === 0,
             onClick: () => importPartWizard.openWizard()
           }

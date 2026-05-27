@@ -81,7 +81,7 @@ test('Build Order - Basic Tests', async ({ browser }) => {
   await loadTab(page, 'Attachments');
   await loadTab(page, 'Notes');
   await loadTab(page, 'Incomplete Outputs');
-  await loadTab(page, 'Required Parts');
+  await loadTab(page, 'Required Stock Items');
   await loadTab(page, 'Allocated Stock');
 
   // Check for expected text in the table
@@ -132,7 +132,7 @@ test('Build Order - Reference', async ({ browser }) => {
   expect(reference).toMatch(/BO\d+/);
 
   // Select a part
-  await page.getByLabel('related-field-part').fill('MAST');
+  await page.getByLabel('related-field-stock item').fill('MAST');
   await page.getByText('MAST | Master Assembly').click();
 
   // Submit the form
@@ -169,15 +169,15 @@ test('Build Order - Calendar', async ({ browser }) => {
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await page.getByText('Process completed successfully').waitFor();
 
-  // Check "part category" filter
+  // Check "stock item category" filter
   await page.getByLabel('calendar-select-filters').click();
   await page.getByRole('button', { name: 'Add Filter' }).click();
   await page.getByPlaceholder('Select filter').fill('category');
   await page
-    .getByRole('option', { name: 'Part Category', exact: true })
+    .getByRole('option', { name: 'Stock Item Category', exact: true })
     .click();
   await page.getByLabel('related-field-filter-category').click();
-  await page.getByText('Part category, level 1').waitFor();
+  await page.getByText('Stock Item category, level 1').waitFor();
 
   // Required because we downloaded a file
   await page.context().close();
@@ -460,7 +460,7 @@ test('Build Order - Auto Allocate Tracked', async ({ browser }) => {
     .waitFor();
   await page.getByRole('button', { name: 'Submit' }).click();
 
-  // Wait for one of the required parts to be allocated
+  // Wait for one of the required stock items to be allocated
   await page.getByRole('cell', { name: '1 / 6' }).waitFor({ timeout: 7500 });
 
   // Deallocate the item to return to the initial state
@@ -489,7 +489,7 @@ test('Build Order - Consume Stock', async ({ browser }) => {
   await page.getByRole('button', { name: 'Submit' }).click();
   await page.getByText('Order issued').waitFor();
 
-  // Navigate to the "required parts" tab - and auto-allocate stock
+  // Navigate to the "required stock items" tab - and auto-allocate stock
   await loadTab(page, 'Required Parts');
   await page
     .getByRole('button', { name: 'action-button-auto-allocate-' })
@@ -753,13 +753,13 @@ test('Build Order - External', async ({ browser }) => {
 test('Build Order - BOM Quantity', async ({ browser }) => {
   // Validate required build order quantities (based on BOM values)
 
-  const page = await doCachedLogin(browser, { url: 'part/81/bom' });
+  const page = await doCachedLogin(browser, { url: 'stock item/81/bom' });
 
   // Expected quantity values for the BOM items
   await page.getByText('15(+50)').waitFor();
   await page.getByText('10(+100)').waitFor();
 
-  await loadTab(page, 'Part Details');
+  await loadTab(page, 'Stock Item Details');
 
   // Expected "can build" value: 13
   const canBuild = await page
@@ -771,7 +771,7 @@ test('Build Order - BOM Quantity', async ({ browser }) => {
   await loadTab(page, 'Build Orders');
   await page.getByRole('cell', { name: 'BO0016' }).click();
 
-  await loadTab(page, 'Required Parts');
+  await loadTab(page, 'Required Stock Items');
 
   const line = await page
     .getByRole('cell', { name: 'Thumbnail R_10K_0805_1%' })

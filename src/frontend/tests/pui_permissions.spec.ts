@@ -62,10 +62,10 @@ test('Permissions - Reader', async ({ browser }) => {
   // Login, and start on the "admin" page
   const page = await doCachedLogin(browser, {
     user: readeruser,
-    url: '/part/category/index/'
+    url: '/stock item/category/index/'
   });
 
-  await loadTab(page, 'Parts');
+  await loadTab(page, 'Stock Items');
 
   // Navigate to a specific part
   await page.getByPlaceholder('Search').fill('Blue Chair');
@@ -76,7 +76,7 @@ test('Permissions - Reader', async ({ browser }) => {
     .click();
 
   await page
-    .getByLabel('Part Details')
+    .getByLabel('Stock Item Details')
     .getByText('A chair - with blue paint')
     .waitFor();
 
@@ -85,7 +85,7 @@ test('Permissions - Reader', async ({ browser }) => {
 
   // Check that the user *does not* have the part actions menu
   const actionsMenuVisible = await page
-    .getByLabel('action-menu-part-actions')
+    .getByLabel('action-menu-stock item-actions')
     .isVisible({ timeout: 2500 });
 
   if (actionsMenuVisible) {

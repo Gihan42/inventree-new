@@ -142,7 +142,7 @@ export function BomTable({
                 }
                 iconColor={record.validated ? undefined : 'red'}
                 extra={extra}
-                title={t`Part Information`}
+                title={t`Stock Item Information`}
               />
             )
           );
@@ -164,7 +164,7 @@ export function BomTable({
       BooleanColumn({
         accessor: 'sub_part_detail.virtual',
         defaultVisible: false,
-        title: t`Virtual Part`
+        title: t`Virtual Stock Item`
       }),
       ReferenceColumn({
         switchable: true
@@ -316,7 +316,7 @@ export function BomTable({
           const building: number = record?.building ?? 0;
 
           if (part?.virtual) {
-            return <Text fs='italic'>{t`Virtual part`}</Text>;
+            return <Text fs='italic'>{t`Virtual stock item`}</Text>;
           }
 
           const text =
@@ -434,27 +434,27 @@ export function BomTable({
     return [
       {
         name: 'sub_part_testable',
-        label: t`Testable Part`,
+        label: t`Testable Stock Item`,
         description: t`Show testable items`
       },
       {
         name: 'sub_part_trackable',
-        label: t`Trackable Part`,
+        label: t`Trackable Stock Item`,
         description: t`Show trackable items`
       },
       {
         name: 'sub_part_active',
-        label: t`Active Part`,
+        label: t`Active Stock Item`,
         description: t`Show active items`
       },
       {
         name: 'sub_part_assembly',
-        label: t`Assembled Part`,
+        label: t`Assembled Stock Item`,
         description: t`Show assembled items`
       },
       {
         name: 'sub_part_virtual',
-        label: t`Virtual Part`,
+        label: t`Virtual Stock Item`,
         description: t`Show virtual items`
       },
       {
@@ -701,12 +701,12 @@ export function BomTable({
       <Stack gap='xs'>
         {partLocked && (
           <Alert
-            title={t`Part is Locked`}
+            title={t`Stock Item is Locked`}
             color='orange'
             icon={<IconLock />}
             p='xs'
           >
-            <Text>{t`Bill of materials cannot be edited, as the part is locked`}</Text>
+            <Text>{t`Bill of materials cannot be edited, as the stock item is locked`}</Text>
           </Alert>
         )}
         <InvenTreeTable

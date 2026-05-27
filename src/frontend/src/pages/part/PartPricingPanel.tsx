@@ -69,7 +69,7 @@ export default function PartPricingPanel({ part }: Readonly<{ part: any }>) {
       <LoadingOverlay visible={instanceQuery.isLoading} />
       {!pricing && !instanceQuery.isLoading && (
         <Alert color='ref' title={t`Error`}>
-          <Text>{t`No pricing data found for this part.`}</Text>
+          <Text>{t`No pricing data found for this stock item.`}</Text>
         </Alert>
       )}
       {pricing && (

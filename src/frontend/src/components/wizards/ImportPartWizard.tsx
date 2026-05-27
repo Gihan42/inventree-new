@@ -109,7 +109,7 @@ const SearchResult = ({
             partId &&
             searchResult.existing_part_id === partId && (
               <Badge size='sm' color='orange'>
-                <Trans>Current part</Trans>
+                <Trans>Current stock item</Trans>
               </Badge>
             )}
           {searchResult.existing_part_id && (
@@ -256,7 +256,7 @@ const SearchStep = ({
               partId={partId}
               rightSection={
                 !res.existing_part_id && (
-                  <Tooltip label={t`Import this part`}>
+                  <Tooltip label={t`Import this stock item`}>
                     <ActionIcon
                       aria-label={`action-button-import-part-${res.id}`}
                       onClick={() => {
@@ -311,7 +311,7 @@ const CategoryStep = ({
 
       <Text>
         <Trans>
-          Are you sure you want to import this part into the selected category
+          Are you sure you want to import this stock item into the selected category
           now?
         </Trans>
       </Text>
@@ -370,7 +370,7 @@ const ParametersStep = ({
     <Stack>
       <Text size='sm'>
         <Trans>
-          Select and edit the parameters you want to add to this part.
+          Select and edit the parameters you want to add to this stock item.
         </Trans>
       </Text>
 
@@ -490,7 +490,7 @@ const StockStep = ({
   return (
     <Stack>
       <Text size='sm'>
-        <Trans>Create initial stock for the imported part.</Trans>
+        <Trans>Create initial stock for the imported stock item.</Trans>
       </Text>
 
       <StockItemTable
@@ -537,7 +537,7 @@ export default function ImportPartWizard({
   const editPart = useEditApiFormModal({
     url: ApiEndpoints.part_list,
     pk: importResult?.part_id,
-    title: t`Edit Part`,
+    title: t`Edit Stock Item`,
     fields: partFields
   });
 
@@ -564,7 +564,7 @@ export default function ImportPartWizard({
         setImportResult(importResult.data);
         showNotification({
           title: t`Success`,
-          message: t`Part imported successfully!`,
+          message: t`Stock Item imported successfully!`,
           color: 'green'
         });
         wizard.nextStep();
@@ -573,7 +573,7 @@ export default function ImportPartWizard({
         showNotification({
           title: t`Error`,
           message:
-            t`Failed to import part: ` +
+            t`Failed to import stock item: ` +
             (err?.response?.data?.detail || err.message),
           color: 'red'
         });
@@ -640,7 +640,7 @@ export default function ImportPartWizard({
               <Text>
                 <Trans>
                   Are you sure, you want to import the supplier and manufacturer
-                  part into this part?
+                  stock item into this stock item?
                 </Trans>
               </Text>
 
@@ -738,7 +738,7 @@ export default function ImportPartWizard({
             <Stack>
               <Text size='sm'>
                 <Trans>
-                  Part imported successfully from supplier{' '}
+                  Stock Item imported successfully from supplier{' '}
                   {supplierPart?.supplier}.
                 </Trans>
               </Text>
@@ -750,21 +750,21 @@ export default function ImportPartWizard({
                   variant='light'
                   aria-label='action-button-import-open-part'
                 >
-                  <Trans>Open Part</Trans>
+                  <Trans>Open Stock Item</Trans>
                 </Button>
                 <Button
                   component={Link}
                   to={`/purchasing/supplier-part/${importResult?.supplier_part_id}`}
                   variant='light'
                 >
-                  <Trans>Open Supplier Part</Trans>
+                  <Trans>Open Supplier Stock Item</Trans>
                 </Button>
                 <Button
                   component={Link}
                   to={`/purchasing/manufacturer-part/${importResult?.manufacturer_part_id}`}
                   variant='light'
                 >
-                  <Trans>Open Manufacturer Part</Trans>
+                  <Trans>Open Manufacturer Stock Item</Trans>
                 </Button>
                 <Button
                   onClick={() => wizard.closeWizard()}
@@ -800,9 +800,9 @@ export default function ImportPartWizard({
 
   // Create the wizard manager
   const wizard = useWizard({
-    title: t`Import Supplier Part`,
+    title: t`Import Supplier Stock Item`,
     steps: [
-      t`Search Supplier Part`,
+      t`Search Supplier Stock Item`,
       // if partId is provided, a inventree part already exists, just import the mp/sp
       ...(!partId ? [t`Category`, t`Parameters`] : [t`Confirm import`]),
       t`Stock`,

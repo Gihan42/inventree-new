@@ -127,14 +127,14 @@ function stockItemTableColumns({
     },
     {
       accessor: 'SKU',
-      title: t`Supplier Part`,
+      title: t`Supplier Stock Item`,
       sortable: true,
       defaultVisible: false,
       copyable: true
     },
     {
       accessor: 'MPN',
-      title: t`Manufacturer Part`,
+      title: t`Manufacturer Stock Item`,
       sortable: true,
       defaultVisible: false,
       copyable: true
@@ -218,7 +218,7 @@ function stockItemTableFilters({
     {
       name: 'active',
       label: t`Active`,
-      description: t`Show stock for active parts`
+      description: t`Show stock for active stock items`
     },
     {
       name: 'status',
@@ -229,7 +229,7 @@ function stockItemTableFilters({
     {
       name: 'assembly',
       label: t`Assembly`,
-      description: t`Show stock for assembled parts`
+      description: t`Show stock for assembled stock items`
     },
     {
       name: 'allocated',

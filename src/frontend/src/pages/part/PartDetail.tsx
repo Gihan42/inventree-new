@@ -486,44 +486,44 @@ export default function PartDetail() {
         type: 'boolean',
         icon: 'template',
         name: 'is_template',
-        label: t`Template Part`
+        label: t`Template Stock Item`
       },
       {
         type: 'boolean',
         name: 'assembly',
-        label: t`Assembled Part`
+        label: t`Assembled Stock Item`
       },
       {
         type: 'boolean',
         name: 'component',
-        label: t`Component Part`
+        label: t`Component Stock Item`
       },
       {
         type: 'boolean',
         name: 'testable',
-        label: t`Testable Part`,
+        label: t`Testable Stock Item`,
         icon: 'test'
       },
       {
         type: 'boolean',
         name: 'trackable',
-        label: t`Trackable Part`
+        label: t`Trackable Stock Item`
       },
       {
         type: 'boolean',
         name: 'purchaseable',
-        label: t`Purchaseable Part`
+        label: t`Purchaseable Stock Item`
       },
       {
         type: 'boolean',
         name: 'salable',
         icon: 'saleable',
-        label: t`Saleable Part`
+        label: t`Saleable Stock Item`
       },
       {
         type: 'boolean',
         name: 'virtual',
-        label: t`Virtual Part`
+        label: t`Virtual Stock Item`
       },
       {
         type: 'boolean',
@@ -616,7 +616,7 @@ export default function PartDetail() {
                   <ActionIcon variant='transparent'>
                     <IconVersions />
                   </ActionIcon>
-                  <Text>{t`Select Part Revision`}</Text>
+                  <Text>{t`Select Stock Item Revision`}</Text>
                 </Group>
                 <RevisionSelector part={part} options={partRevisionOptions} />
               </Stack>
@@ -648,7 +648,7 @@ export default function PartDetail() {
     return [
       {
         name: 'details',
-        label: t`Part Details`,
+        label: t`Stock Item Details`,
         icon: <IconInfoCircle />,
         content: detailsPanel
       },
@@ -723,7 +723,7 @@ export default function PartDetail() {
       },
       {
         name: 'pricing',
-        label: t`Part Pricing`,
+        label: t`Stock Item Pricing`,
         icon: <IconCurrencyDollar />,
         content: part ? <PartPricingPanel part={part} /> : <Skeleton />
       },
@@ -806,7 +806,7 @@ export default function PartDetail() {
       },
       {
         name: 'related_parts',
-        label: t`Related Parts`,
+        label: t`Related Stock Items`,
         icon: <IconLayersLinked />,
         content: <RelatedPartTable partId={part.pk} />
       },
@@ -818,12 +818,12 @@ export default function PartDetail() {
           <>
             {part.locked && (
               <Alert
-                title={t`Part is Locked`}
+                title={t`Stock Item is Locked`}
                 color='orange'
                 icon={<IconLock />}
                 p='xs'
               >
-                <Text>{t`Part parameters cannot be edited, as the part is locked`}</Text>
+                <Text>{t`Stock Item parameters cannot be edited, as the stock item is locked`}</Text>
               </Alert>
             )}
             <ParameterTable
@@ -856,7 +856,7 @@ export default function PartDetail() {
 
   const breadcrumbs = useMemo(() => {
     return [
-      { name: t`Parts`, url: '/part' },
+      { name: t`Stock Items`, url: '/part' },
       ...(part.category_path ?? []).map((c: any) => ({
         name: c.name,
         url: getDetailUrl(ModelType.partcategory, c.pk)
@@ -949,7 +949,7 @@ export default function PartDetail() {
         key='inactive'
       />,
       <DetailsBadge
-        label={t`Virtual Part`}
+        label={t`Virtual Stock Item`}
         color='cyan.4'
         visible={part.virtual}
         key='virtual'
@@ -965,7 +965,7 @@ export default function PartDetail() {
   const editPart = useEditApiFormModal({
     url: ApiEndpoints.part_list,
     pk: part.pk,
-    title: t`Edit Part`,
+    title: t`Edit Stock Item`,
     fields: partFields,
     onFormSuccess: refreshInstance
   });
@@ -977,7 +977,7 @@ export default function PartDetail() {
 
   const duplicatePart = useCreateApiFormModal({
     url: ApiEndpoints.part_list,
-    title: t`Add Part`,
+    title: t`Add Stock Item`,
     fields: duplicatePartFields,
     initialData: {
       ...part,
@@ -991,7 +991,7 @@ export default function PartDetail() {
   const deletePart = useDeleteApiFormModal({
     url: ApiEndpoints.part_list,
     pk: part.pk,
-    title: t`Delete Part`,
+    title: t`Delete Stock Item`,
     onFormSuccess: () => {
       if (part.category) {
         navigate(getDetailUrl(ModelType.partcategory, part.category));
@@ -1000,7 +1000,7 @@ export default function PartDetail() {
       }
     },
     preFormContent: (
-      <Alert color='red' title={t`Deleting this part cannot be reversed`}>
+      <Alert color='red' title={t`Deleting this stock item cannot be reversed`}>
         <Stack gap='xs'>
           <Thumbnail src={part.thumbnail ?? part.image} text={part.full_name} />
         </Stack>
@@ -1084,7 +1084,7 @@ export default function PartDetail() {
         ]}
       />,
       <OptionsActionDropdown
-        tooltip={t`Part Actions`}
+        tooltip={t`Stock Item Actions`}
         actions={[
           DuplicateItemAction({
             hidden: !user.hasAddRole(UserRoles.part),
@@ -1116,7 +1116,7 @@ export default function PartDetail() {
         <Stack gap='xs'>
           {user.hasViewRole(UserRoles.part_category) && (
             <NavigationTree
-              title={t`Part Categories`}
+              title={t`Stock Item Categories`}
               modelType={ModelType.partcategory}
               endpoint={ApiEndpoints.category_tree}
               opened={treeOpen}
@@ -1127,7 +1127,7 @@ export default function PartDetail() {
             />
           )}
           <PageDetail
-            title={`${t`Part`}: ${part.full_name}`}
+            title={`${t`Stock Item`}: ${part.full_name}`}
             icon={
               part?.locked ? (
                 <IconLock aria-label='part-lock-icon' />

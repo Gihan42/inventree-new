@@ -132,7 +132,7 @@ export default function CategoryDetail() {
       {
         type: 'text',
         name: 'part_count',
-        label: t`Parts`,
+        label: t`Stock Items`,
         icon: 'part',
         value_formatter: () => category?.part_count || '0'
       },
@@ -176,7 +176,7 @@ export default function CategoryDetail() {
   const editCategory = useEditApiFormModal({
     url: ApiEndpoints.category_list,
     pk: id,
-    title: t`Edit Part Category`,
+    title: t`Edit Stock Item Category`,
     fields: partCategoryFields({}),
     onFormSuccess: refreshInstance
   });
@@ -197,11 +197,11 @@ export default function CategoryDetail() {
   const deleteCategory = useDeleteApiFormModal({
     url: ApiEndpoints.category_list,
     pk: id,
-    title: t`Delete Part Category`,
+    title: t`Delete Stock Item Category`,
     fields: {
       delete_parts: {
-        label: t`Parts Action`,
-        description: t`Action for parts in this category`,
+        label: t`Stock Items Action`,
+        description: t`Action for stock items in this category`,
         choices: deleteOptions,
         required: true,
         field_type: 'choice'
@@ -244,12 +244,12 @@ export default function CategoryDetail() {
         actions={[
           EditItemAction({
             hidden: !id || !user.hasChangeRole(UserRoles.part_category),
-            tooltip: t`Edit Part Category`,
+            tooltip: t`Edit Stock Item Category`,
             onClick: () => editCategory.open()
           }),
           DeleteItemAction({
             hidden: !id || !user.hasDeleteRole(UserRoles.part_category),
-            tooltip: t`Delete Part Category`,
+            tooltip: t`Delete Stock Item Category`,
             onClick: () => deleteCategory.open()
           })
         ]}
@@ -273,13 +273,13 @@ export default function CategoryDetail() {
       },
       {
         name: 'subcategories',
-        label: id ? t`Subcategories` : t`Part Categories`,
+        label: id ? t`Subcategories` : t`Stock Item Categories`,
         icon: <IconSitemap />,
         content: <PartCategoryTable parentId={id} />
       },
       SegmentedControlPanel({
         name: 'parts',
-        label: t`Parts`,
+        label: t`Stock Items`,
         icon: <IconCategory />,
         selection: partsView,
         onChange: setPartsView,
@@ -334,7 +334,7 @@ export default function CategoryDetail() {
 
   const breadcrumbs = useMemo(
     () => [
-      { name: t`Parts`, url: '/part' },
+      { name: t`Stock Items`, url: '/part' },
       ...(category.path ?? []).map((c: any) => ({
         name: c.name,
         url: getDetailUrl(ModelType.partcategory, c.pk),
@@ -356,7 +356,7 @@ export default function CategoryDetail() {
           <LoadingOverlay visible={instanceQuery.isFetching} />
           <NavigationTree
             modelType={ModelType.partcategory}
-            title={t`Part Categories`}
+            title={t`Stock Item Categories`}
             endpoint={ApiEndpoints.category_tree}
             opened={treeOpen}
             onClose={() => {
@@ -365,7 +365,7 @@ export default function CategoryDetail() {
             selectedId={category?.pk}
           />
           <PageDetail
-            title={(category?.name ?? id) ? t`Part Category` : t`Parts`}
+            title={(category?.name ?? id) ? t`Stock Item Category` : t`Stock Items`}
             subtitle={category?.description}
             icon={category?.icon && <ApiIcon name={category?.icon} />}
             breadcrumbs={breadcrumbs}

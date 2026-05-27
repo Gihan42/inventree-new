@@ -47,13 +47,13 @@ export default function PartPurchaseOrdersTable({
       {
         accessor: 'supplier_part_detail.SKU',
         ordering: 'sku',
-        title: t`Supplier Part`,
+        title: t`Supplier Stock Item`,
         sortable: true
       },
       {
         accessor: 'supplier_part_detail.manufacturer_part_detail.MPN',
         ordering: 'mpn',
-        title: t`Manufacturer Part`,
+        title: t`Manufacturer Stock Item`,
         sortable: true
       },
       {

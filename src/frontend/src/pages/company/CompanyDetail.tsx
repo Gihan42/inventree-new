@@ -184,14 +184,14 @@ export default function CompanyDetail(props: Readonly<CompanyDetailProps>) {
       },
       {
         name: 'supplied-parts',
-        label: t`Supplied Parts`,
+        label: t`Supplied Stock Items`,
         icon: <IconPackageExport />,
         hidden: !company?.is_supplier,
         content: company?.pk && <SupplierPartTable supplierId={company.pk} />
       },
       {
         name: 'manufactured-parts',
-        label: t`Manufactured Parts`,
+        label: t`Manufactured Stock Items`,
         icon: <IconBuildingWarehouse />,
         hidden: !company?.is_manufacturer,
         content: company?.pk && (

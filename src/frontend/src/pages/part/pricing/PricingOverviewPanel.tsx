@@ -290,7 +290,7 @@ export default function PricingOverviewPanel({
                   </Alert>
                 ) : (
                   <Alert color='orange' title={t`Pricing Not Set`} flex={1}>
-                    <Text>{t`Pricing data has not been calculated for this part`}</Text>
+                    <Text>{t`Pricing data has not been calculated for this stock item`}</Text>
                   </Alert>
                 )}
                 <OptionsActionDropdown

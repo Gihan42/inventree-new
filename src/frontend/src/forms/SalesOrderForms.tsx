@@ -236,7 +236,7 @@ export function useSalesOrderLineItemFields({
         placeholder: salePrice,
         placeholderAutofill: true,
         placeholderWarningCompare: salePrice,
-        placeholderWarning: t`Price based on part and quantity differs${salePrice ? `; suggested: (${salePrice})` : '.'}`
+        placeholderWarning: t`Price based on stock item and quantity differs${salePrice ? `; suggested: (${salePrice})` : '.'}`
       },
       sale_price_currency: {
         icon: <IconCoins />,
@@ -490,7 +490,7 @@ export function useAllocateToSalesOrderForm({
         field_type: 'table',
         value: [],
         headers: [
-          { title: t`Part`, style: { minWidth: '200px' } },
+          { title: t`Stock Item`, style: { minWidth: '200px' } },
           { title: t`Allocated`, style: { minWidth: '200px' } },
           { title: t`Stock Item`, style: { width: '100%' } },
           { title: t`Quantity`, style: { minWidth: '200px' } },

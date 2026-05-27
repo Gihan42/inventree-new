@@ -137,7 +137,7 @@ export default function PurchasingIndex() {
       }),
       SegmentedControlPanel({
         name: 'supplier-parts',
-        label: t`Supplier Parts`,
+        label: t`Supplier Stock Items`,
         icon: <IconPackageExport />,
         selection: supplierPartsView,
         onChange: setSupplierPartsView,
@@ -187,7 +187,7 @@ export default function PurchasingIndex() {
       }),
       SegmentedControlPanel({
         name: 'manufacturer-parts',
-        label: t`Manufacturer Parts`,
+        label: t`Manufacturer Stock Items`,
         icon: <IconBuildingWarehouse />,
         selection: manufacturerPartsView,
         onChange: setManufacturerPartsView,

@@ -17,7 +17,7 @@ test('Company', async ({ browser }) => {
   await page.getByLabel('Details').getByText('DigiKey Electronics').waitFor();
   await page.getByRole('cell', { name: 'https://www.digikey.com/' }).waitFor();
 
-  await loadTab(page, 'Supplied Parts');
+  await loadTab(page, 'Supplied Stock Items');
   await page
     .getByRole('cell', { name: 'RR05P100KDTR-ND', exact: true })
     .waitFor();

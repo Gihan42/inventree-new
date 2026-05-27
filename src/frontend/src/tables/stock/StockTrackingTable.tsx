@@ -116,7 +116,7 @@ export function StockTrackingTable({
           details: deltas.removed
         },
         {
-          label: t`Part`,
+          label: t`Stock Item`,
           key: 'part',
           details:
             deltas.part_detail &&
@@ -234,7 +234,7 @@ export function StockTrackingTable({
         switchable: false
       }),
       PartColumn({
-        title: t`Part`,
+        title: t`Stock Item`,
         part: 'part_detail',
         switchable: true,
         hidden: !partId

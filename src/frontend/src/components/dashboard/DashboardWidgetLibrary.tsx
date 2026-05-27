@@ -23,15 +23,15 @@ function BuiltinQueryCountWidgets(): DashboardWidgetProps[] {
   const widgets: DashboardWidgetProps[] = [
     QueryCountDashboardWidget({
       label: 'sub-prt',
-      title: t`Subscribed Parts`,
-      description: t`Show the number of parts which you have subscribed to`,
+      title: t`Subscribed Stock Items`,
+      description: t`Show the number of stock items which you have subscribed to`,
       modelType: ModelType.part,
       params: { starred: true, active: true }
     }),
     QueryCountDashboardWidget({
       label: 'sub-cat',
       title: t`Subscribed Categories`,
-      description: t`Show the number of part categories which you have subscribed to`,
+      description: t`Show the number of stock item categories which you have subscribed to`,
       modelType: ModelType.partcategory,
       params: {
         starred: true,
@@ -51,8 +51,8 @@ function BuiltinQueryCountWidgets(): DashboardWidgetProps[] {
     }),
     QueryDashboardWidget({
       label: 'latest-parts',
-      title: t`Latest parts`,
-      description: t`Latest parts`,
+      title: t`Latest stock items`,
+      description: t`Latest stock items`,
       modelType: ModelType.part,
       params: {
         ordering: '-id'
@@ -62,7 +62,7 @@ function BuiltinQueryCountWidgets(): DashboardWidgetProps[] {
     QueryCountDashboardWidget({
       title: t`Low Stock`,
       label: 'low-stk',
-      description: t`Show the number of parts which are low on stock`,
+      description: t`Show the number of stock items which are low on stock`,
       modelType: ModelType.part,
       params: {
         active: true,
@@ -73,7 +73,7 @@ function BuiltinQueryCountWidgets(): DashboardWidgetProps[] {
     QueryCountDashboardWidget({
       title: t`High Stock`,
       label: 'hgh-stk',
-      description: t`Show the number of parts which have excess stock`,
+      description: t`Show the number of stock items which have excess stock`,
       modelType: ModelType.part,
       params: {
         active: true,
@@ -84,7 +84,7 @@ function BuiltinQueryCountWidgets(): DashboardWidgetProps[] {
     QueryCountDashboardWidget({
       title: t`Required for Build Orders`,
       label: 'bld-req',
-      description: t`Show parts which are required for active build orders`,
+      description: t`Show stock items which are required for active build orders`,
       modelType: ModelType.part,
       params: { stock_to_build: true }
     }),

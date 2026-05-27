@@ -72,7 +72,7 @@ function PartRequirementsInfo({
 
     if (requirements.instanceQuery.isError) {
       return (
-        <Tooltip label={t`Error fetching part requirements`}>
+        <Tooltip label={t`Error fetching stock item requirements`}>
           <ActionIcon variant='transparent' color='red'>
             <IconExclamationCircle />
           </ActionIcon>
@@ -216,9 +216,9 @@ function SelectPartsStep({
 
   const newSupplierPart = useCreateApiFormModal({
     url: apiUrl(ApiEndpoints.supplier_part_list),
-    title: t`New Supplier Part`,
+    title: t`New Supplier Stock Item`,
     fields: supplierPartFields,
-    successMessage: t`Supplier part created`,
+    successMessage: t`Supplier stock item created`,
     onFormSuccess: (response: any) => {
       onSelectSupplierPart(selectedRecord?.part.pk, response);
     }
@@ -258,7 +258,7 @@ function SelectPartsStep({
       // Remove the row from the list
       onRemovePart(selectedRecord?.part);
     },
-    successMessage: t`Part added to purchase order`
+    successMessage: t`Stock Item added to purchase order`
   });
 
   const columns: any[] = useMemo(() => {
@@ -278,7 +278,7 @@ function SelectPartsStep({
       },
       {
         accessor: 'part',
-        title: t`Part`,
+        title: t`Stock Item`,
         minWidth: 200,
         render: (record: PartOrderRecord) => (
           <Tooltip label={record.part?.description}>
@@ -290,7 +290,7 @@ function SelectPartsStep({
       },
       {
         accessor: 'supplier_part',
-        title: t`Supplier Part`,
+        title: t`Supplier Stock Item`,
         width: '40%',
         render: (record: PartOrderRecord) => (
           <Group gap='xs' wrap='nowrap' justify='left'>
@@ -303,7 +303,7 @@ function SelectPartsStep({
                   field_type: 'related field',
                   api_url: apiUrl(ApiEndpoints.supplier_part_list),
                   model: ModelType.supplierpart,
-                  placeholder: t`Select supplier part`,
+                  placeholder: t`Select supplier stock item`,
                   required: true,
                   autoFill: true,
                   value: record.supplier_part?.pk,
@@ -323,10 +323,10 @@ function SelectPartsStep({
               disabled={!record.supplier_part?.pk}
               value={record.supplier_part?.SKU}
               tooltipPosition='top-end'
-              tooltip={t`Copy supplier part number`}
+              tooltip={t`Copy supplier stock item number`}
             />
             <AddItemButton
-              tooltip={t`New supplier part`}
+              tooltip={t`New supplier stock item`}
               tooltipAlignment='top-end'
               onClick={() => {
                 setSelectedRecord(record);
@@ -437,8 +437,8 @@ function SelectPartsStep({
 
   if (records.length === 0) {
     return (
-      <Alert color='red' title={t`No parts selected`}>
-        {t`No purchaseable parts selected`}
+      <Alert color='red' title={t`No stock items selected`}>
+        {t`No purchaseable stock items selected`}
       </Alert>
     );
   }
@@ -474,8 +474,8 @@ export default function OrderPartsWizard({
       if (records.length === 0) {
         wizard.closeWizard();
         showNotification({
-          title: t`Parts Added`,
-          message: t`All selected parts added to a purchase order`,
+          title: t`Stock Items Added`,
+          message: t`All selected stock items added to a purchase order`,
           color: 'green'
         });
       }
@@ -575,8 +575,8 @@ export default function OrderPartsWizard({
   const canStepForward = useCallback(
     (step: number): boolean => {
       if (!selectedParts?.length) {
-        wizard.setError(t`No parts selected`);
-        wizard.setErrorDetail(t`You must select at least one part to order`);
+        wizard.setError(t`No stock items selected`);
+        wizard.setErrorDetail(t`You must select at least one stock item to order`);
         return false;
       }
 
@@ -587,7 +587,7 @@ export default function OrderPartsWizard({
       selectedParts.forEach((record: PartOrderRecord, index: number) => {
         records[index].errors = {
           supplier_part: !record.supplier_part
-            ? t`Supplier part is required`
+            ? t`Supplier stock item is required`
             : null,
           quantity:
             !record.quantity || record.quantity <= 0
@@ -604,9 +604,9 @@ export default function OrderPartsWizard({
       setSelectedParts(records);
 
       if (!result) {
-        wizard.setError(t`Invalid part selection`);
+        wizard.setError(t`Invalid stock item selection`);
         wizard.setErrorDetail(
-          t`Please correct the errors in the selected parts`
+          t`Please correct the errors in the selected stock items`
         );
       }
 
@@ -617,7 +617,7 @@ export default function OrderPartsWizard({
 
   // Create the wizard manager
   const wizard = useWizard({
-    title: t`Order Parts`,
+    title: t`Order Stock Items`,
     steps: [],
     renderStep: renderStep,
     canStepForward: canStepForward

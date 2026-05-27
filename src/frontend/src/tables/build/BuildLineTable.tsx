@@ -810,7 +810,7 @@ export default function BuildLineTable({
           }
         },
         RowViewAction({
-          title: t`View Part`,
+          title: t`View Stock Item`,
           modelType: ModelType.part,
           modelId: record.part,
           navigate: navigate
@@ -841,7 +841,7 @@ export default function BuildLineTable({
         disabled={!table.hasSelectedRecords}
         icon={<IconShoppingCart />}
         color='blue'
-        tooltip={t`Order Parts`}
+        tooltip={t`Order Stock Items`}
         onClick={() => {
           setPartsToOrder(
             table.selectedRecords

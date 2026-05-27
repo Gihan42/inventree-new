@@ -583,7 +583,7 @@ function LineItemFormRow({
       record.part_detail &&
       location === record.part_detail?.category_default_location
     ) {
-      return t`Part category default location selected`;
+      return t`Stock Item category default location selected`;
     }
 
     // Selected location is identical to already received stock for this line
@@ -648,8 +648,8 @@ function LineItemFormRow({
                   </ActionIcon>
                 </HoverCard.Target>
                 <HoverCard.Dropdown>
-                  <Alert color='blue' title={t`Virtual Part`}>
-                    {t`This part is virtual, no physical stock will be received.`}
+                  <Alert color='blue' title={t`Virtual Stock Item`}>
+                    {t`This stock item is virtual, no physical stock will be received.`}
                   </Alert>
                 </HoverCard.Dropdown>
               </HoverCard>
@@ -998,7 +998,7 @@ export function useReceiveLineItems(props: LineItemsForm) {
           );
         },
         headers: [
-          { title: t`Part`, style: { minWidth: '200px' } },
+          { title: t`Stock Item`, style: { minWidth: '200px' } },
           { title: t`SKU`, style: { minWidth: '200px' } },
           { title: t`Received`, style: { minWidth: '200px' } },
           { title: t`Quantity`, style: { width: '200px' } },

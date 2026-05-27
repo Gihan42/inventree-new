@@ -22,7 +22,7 @@ test('Stock - Basic Tests', async ({ browser }) => {
   await page.waitForURL('**/web/stock/**');
   await loadTab(page, 'Stock Locations');
   await page.getByRole('cell', { name: 'Electronics Lab' }).first().click();
-  await loadTab(page, 'Default Parts');
+  await loadTab(page, 'Default Stock Items');
   await loadTab(page, 'Sublocations');
   await loadTab(page, 'Stock Items');
   await loadTab(page, 'Location Details');
@@ -180,7 +180,7 @@ test('Stock - Filters', async ({ browser }) => {
 test('Stock - Serial Numbers', async ({ browser }) => {
   const page = await doCachedLogin(browser);
 
-  // Use the "global search" functionality to find a part we are interested in
+  // Use the "global search" functionality to find a stock item we are interested in
   // This is to exercise the search functionality and ensure it is working as expected
   await page.getByLabel('open-search').click();
 
@@ -393,7 +393,7 @@ test('Stock - Stock Actions', async ({ browser }) => {
   await page.getByLabel('action-menu-stock-operations-return').click();
 });
 
-// Test conversion between part variants
+// Test conversion between stock item variants
 test('Stock - Convert', async ({ browser }) => {
   const page = await doCachedLogin(browser, { url: 'stock/item/242/details' });
 
@@ -476,7 +476,7 @@ test('Stock - Tracking', async ({ browser }) => {
    * - Give it a unique serial number
    * - Ensure the tracking information is duplicated correctly
    * - Delete the new stock item
-   * - Ensure that the tracking information is retained against the base part
+   * - Ensure that the tracking information is retained against the base stock item
    */
 
   // Duplicate the stock item
@@ -508,7 +508,7 @@ test('Stock - Tracking', async ({ browser }) => {
     .click();
   await page.getByRole('button', { name: 'Delete' }).click();
 
-  // Check stock tracking for base part
+  // Check stock tracking for base stock item
   await loadTab(page, 'Stock History');
   await page.getByRole('button', { name: 'Stock Tracking' }).click();
 

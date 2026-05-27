@@ -76,7 +76,7 @@ test('Exporting - BOM', async ({ browser }) => {
   });
 
   await globalSearch(page, 'MAST');
-  await page.getByLabel('search-group-results-part').locator('a').click();
+  await page.getByLabel('search-group-results-stock item').locator('a').click();
   await page.waitForLoadState('networkidle');
   await loadTab(page, 'Bill of Materials');
   await openExportDialog(page);
@@ -95,13 +95,13 @@ test('Exporting - BOM', async ({ browser }) => {
   await page.getByLabel('number-field-export_levels').fill('3');
   await page
     .locator('label')
-    .filter({ hasText: 'Pricing DataInclude part' })
+    .filter({ hasText: 'Pricing DataInclude stock item' })
     .locator('span')
     .nth(1)
     .click();
   await page
     .locator('label')
-    .filter({ hasText: 'Parameter DataInclude part' })
+    .filter({ hasText: 'Parameter DataInclude stock item' })
     .locator('span')
     .nth(1)
     .click();

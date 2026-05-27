@@ -108,17 +108,17 @@ export function BomActions({
     color = 'green';
     icon = <IconListCheck />;
     title = t`BOM Validated`;
-    description = t`The Bill of Materials for this part has been validated`;
+    description = t`The Bill of Materials for this stock item has been validated`;
   } else if (bomInformation.instance?.bom_checked_date) {
     color = 'yellow';
     icon = <IconExclamationCircle />;
     title = t`BOM Not Validated`;
-    description = t`The Bill of Materials for this part has previously been checked, but requires revalidation`;
+    description = t`The Bill of Materials for this stock item has previously been checked, but requires revalidation`;
   } else {
     color = 'red';
     icon = <IconExclamationCircle />;
     title = t`BOM Not Validated`;
-    description = t`The Bill of Materials for this part has not yet been validated`;
+    description = t`The Bill of Materials for this stock item has not yet been validated`;
   }
 
   return (

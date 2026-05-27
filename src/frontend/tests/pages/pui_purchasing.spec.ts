@@ -44,7 +44,7 @@ test('Purchasing - Index', async ({ browser }) => {
   await page.getByRole('cell', { name: 'DigiKey DigiKey' }).first().waitFor();
 
   // Supplier parts tab
-  await loadTab(page, 'Supplier Parts');
+  await loadTab(page, 'Supplier Stock Items');
   await showParametricView(page);
   await showTableView(page);
 
@@ -69,7 +69,7 @@ test('Purchasing - Index', async ({ browser }) => {
     .waitFor();
 
   // Manufacturer parts tab
-  await loadTab(page, 'Manufacturer Parts');
+  await loadTab(page, 'Manufacturer Stock Items');
   await showParametricView(page);
   await showTableView(page);
 
@@ -417,7 +417,7 @@ test('Purchase Orders - Price Breaks', async ({ browser }) => {
 test('Purchase Orders - Order Parts', async ({ browser }) => {
   const page = await doCachedLogin(browser);
 
-  // Open "Order Parts" wizard from the "parts" table
+  // Open "Order Stock Items" wizard from the "stock items" table
   await page.getByRole('tab', { name: 'Parts' }).click();
   await page.waitForURL('**/part/category/index/**');
 
@@ -426,7 +426,7 @@ test('Purchase Orders - Order Parts', async ({ browser }) => {
     .getByRole('tab', { name: 'Parts' })
     .click();
 
-  // Select multiple parts
+  // Select multiple stock items
   for (let ii = 1; ii < 5; ii++) {
     await page.getByLabel(`Select record ${ii}`, { exact: true }).click();
   }
@@ -440,7 +440,7 @@ test('Purchase Orders - Order Parts', async ({ browser }) => {
     .waitFor();
   await page.getByRole('banner').getByRole('button').click();
 
-  // Open "Order Parts" wizard from the "Stock Items" table
+  // Open "Order Stock Items" wizard from the "Stock Items" table
   await page.getByRole('tab', { name: 'Stock' }).click();
   await loadTab(page, 'Stock Items');
 
@@ -452,20 +452,20 @@ test('Purchase Orders - Order Parts', async ({ browser }) => {
   await page.getByRole('button', { name: 'action-button-order-items' }).click();
   await page.getByRole('banner').getByRole('button').click();
 
-  // Order from the part detail page
+  // Order from the stock item detail page
   await navigate(page, 'part/69/');
   await page.waitForURL('**/part/69/**');
 
   await page.getByLabel('action-menu-stock-actions').click();
   await page.getByLabel('action-menu-stock-actions-order').click();
 
-  // Select supplier part
+  // Select supplier stock item
   await page.getByLabel('related-field-supplier_part').click();
   await page
     .getByRole('option', { name: 'Thumbnail DigiKey WM1731-ND' })
     .click();
 
-  // Option to create a new supplier part
+  // Option to create a new supplier stock item
   await page.getByLabel('action-button-new-supplier-part').click();
   await page.getByLabel('related-field-supplier', { exact: true }).click();
   await page.getByText('Future').click();
@@ -483,7 +483,7 @@ test('Purchase Orders - Order Parts', async ({ browser }) => {
 
   await page.getByLabel('number-field-quantity').fill('100');
 
-  // Add the part to the purchase order
+  // Add the stock item to the purchase order
   await page.getByLabel('action-button-add-to-selected').click();
   await page.getByLabel('number-field-quantity').fill('100');
   await page.waitForTimeout(250);

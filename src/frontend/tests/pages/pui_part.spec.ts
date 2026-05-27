@@ -17,17 +17,17 @@ import { doCachedLogin } from '../login';
 import { setPluginState, setSettingState } from '../settings';
 
 /**
- * CHeck each panel tab for the "Parts" page
+ * CHeck each panel tab for the "Stock Items" page
  */
-test('Parts - Tabs', async ({ browser }) => {
+test('Stock Items - Tabs', async ({ browser }) => {
   const page = await doCachedLogin(browser);
 
-  await page.getByRole('tab', { name: 'Parts' }).click();
-  await page.waitForURL('**/part/category/index/**');
+  await page.getByRole('tab', { name: 'Stock Items' }).click();
+  await page.waitForURL('**/stock item/category/index/**');
 
   await page
     .getByLabel('panel-tabs-partcategory')
-    .getByRole('tab', { name: 'Parts' })
+    .getByRole('tab', { name: 'Stock Items' })
     .click();
 
   // Select a particular part from the table
@@ -44,15 +44,15 @@ test('Parts - Tabs', async ({ browser }) => {
   await loadTab(page, 'Stock History');
   await loadTab(page, 'Attachments');
   await loadTab(page, 'Notes');
-  await loadTab(page, 'Related Parts');
+  await loadTab(page, 'Related Stock Items');
 
   // Related Parts
   await page.getByText('1551ACLR').click();
-  await loadTab(page, 'Part Details');
+  await loadTab(page, 'Stock Item Details');
   await loadTab(page, 'Parameters');
 
   await page
-    .getByLabel('panel-tabs-part')
+    .getByLabel('panel-tabs-stock item')
     .getByRole('tab', { name: 'Stock', exact: true })
     .click();
 
@@ -60,24 +60,24 @@ test('Parts - Tabs', async ({ browser }) => {
   await loadTab(page, 'Used In');
   await loadTab(page, 'Pricing');
 
-  await navigate(page, 'part/category/index/parts');
+  await navigate(page, 'stock item/category/index/stock items');
   await page.getByText('Blue Chair').click();
   await loadTab(page, 'Bill of Materials');
   await loadTab(page, 'Build Orders');
 });
 
-test('Parts - Image Selection', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/911/details' });
+test('Stock Items - Image Selection', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/911/details' });
 
   // Select a new image from the available images
   await page
-    .getByRole('tabpanel', { name: 'Part Details' })
+    .getByRole('tabpanel', { name: 'Stock Item Details' })
     .locator('img')
     .hover();
   await page
     .getByRole('button', { name: 'action-button-select-from-' })
     .click();
-  await page.getByRole('textbox', { name: 'part-thumb-search' }).fill('red');
+  await page.getByRole('textbox', { name: 'stock item-thumb-search' }).fill('red');
   await page
     .locator('div')
     .filter({ hasText: /^chair_red\.png \(1\)$/ })
@@ -88,7 +88,7 @@ test('Parts - Image Selection', async ({ browser }) => {
 
   // Now remove the associated image
   await page
-    .getByRole('tabpanel', { name: 'Part Details' })
+    .getByRole('tabpanel', { name: 'Stock Item Details' })
     .locator('img')
     .hover();
   await page
@@ -99,8 +99,8 @@ test('Parts - Image Selection', async ({ browser }) => {
 });
 
 // Test subscription logic for parts and categories
-test('Parts - Subscriptions', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/category/3/parts' });
+test('Stock Items - Subscriptions', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/category/3/stock items' });
 
   // Click to subscribe to this category
   await page
@@ -130,8 +130,8 @@ test('Parts - Subscriptions', async ({ browser }) => {
   await page.getByText('Subscription removed').waitFor();
 });
 
-test('Parts - Manufacturer Parts', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/84/' });
+test('Stock Items - Manufacturer Stock Items', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/84/' });
 
   // Load the "suppliers" tab
   await loadTab(page, 'Suppliers');
@@ -143,8 +143,8 @@ test('Parts - Manufacturer Parts', async ({ browser }) => {
   await loadTab(page, 'Attachments');
 });
 
-test('Parts - Supplier Parts', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/15/suppliers' });
+test('Stock Items - Supplier Stock Items', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/15/suppliers' });
 
   await loadTab(page, 'Suppliers');
   await page.getByRole('cell', { name: 'DIG-84670-SJI' }).click();
@@ -154,9 +154,9 @@ test('Parts - Supplier Parts', async ({ browser }) => {
   await page.getByText('DIG-84670-SJI - R_550R_0805_1%').waitFor();
 });
 
-test('Parts - BOM', async ({ browser }) => {
+test('Stock Items - BOM', async ({ browser }) => {
   const page = await doCachedLogin(browser, {
-    url: 'part/category/index/parts'
+    url: 'stock item/category/index/stock items'
   });
 
   // Display all active assemblies with validated BOMs
@@ -166,7 +166,7 @@ test('Parts - BOM', async ({ browser }) => {
   await setTableChoiceFilter(page, 'BOM Valid', 'Yes');
 
   // Navigate to BOM for a particular assembly
-  await navigate(page, 'part/87/bom');
+  await navigate(page, 'stock item/87/bom');
   await loadTab(page, 'Bill of Materials');
 
   // Check for pricing data to be displayed in the table
@@ -178,7 +178,7 @@ test('Parts - BOM', async ({ browser }) => {
   // Mouse-hover to display BOM validation info for this assembly
   await page.getByRole('button', { name: 'bom-validation-info' }).hover();
   await page
-    .getByText('The Bill of Materials for this part has been validated')
+    .getByText('The Bill of Materials for this stock item has been validated')
     .waitFor();
   await page.getByText('Validated On: 2025-07-23').waitFor();
   await page.getByText('Robert Shuruncle').waitFor();
@@ -214,13 +214,13 @@ test('Parts - BOM', async ({ browser }) => {
   await page.getByText('1551ACLR').first().waitFor();
   await page.getByText('1551AGY').first().waitFor();
 
-  await page.getByLabel('related-field-part').fill('enclosure');
+  await page.getByLabel('related-field-stock item').fill('enclosure');
   await page.getByText('1591BTBU').click();
 
   await page.getByRole('button', { name: 'Add Substitute' }).waitFor();
   await page.getByRole('button', { name: 'Close' }).click();
 
-  // Let's try a BOM which has a "raw amount" which considers the units of the underlying part
+  // Let's try a BOM which has a "raw amount" which considers the units of the underlying stock item
   await navigate(page, 'part/109/bom');
 
   await page.getByRole('button', { name: 'action-button-edit-bom' }).click();
@@ -369,12 +369,12 @@ test('Parts - Used In', async ({ browser }) => {
   await page.getByRole('textbox', { name: 'text-field-reference' }).waitFor();
   await page.getByRole('button', { name: 'Cancel' }).click();
 
-  // Attempt to replace this part in multiple assemblies
+  // Attempt to replace this stock item in multiple assemblies
   await page.getByRole('checkbox', { name: 'Select all records' }).click();
   await page.getByRole('button', { name: 'action-button-replace-' }).click();
   await page.getByText('This action cannot be easily undone').waitFor();
 
-  // Submit the form - locked parts should throw an error
+  // Submit the form - locked stock items should throw an error
   await page.getByRole('button', { name: 'Replace', exact: true }).click();
 
   await page.getByText('Form Error').waitFor();
@@ -388,7 +388,7 @@ test('Parts - Editing', async ({ browser }) => {
 
   await page.getByText('A square table - with blue paint').first().waitFor();
 
-  // Open part edit dialog
+  // Open stock item edit dialog
   await page.keyboard.press('Control+E');
 
   const keywords = await page
@@ -490,8 +490,8 @@ test('Parts - Details', async ({ browser }) => {
 });
 
 test('Parts - Requirements', async ({ browser }) => {
-  // Navigate to the "Widget Assembly" part detail page
-  // This part has multiple "variants"
+  // Navigate to the "Widget Assembly" stock item detail page
+  // This stock item has multiple "variants"
   // We expect that the template page includes variant requirements
   const page = await doCachedLogin(browser, { url: 'part/77/details' });
 
@@ -509,12 +509,12 @@ test('Parts - Requirements', async ({ browser }) => {
   await page.getByText(/24 \/ 2\d+/).waitFor(); // In production
 
   // Let's check out the "variants" for this part, too
-  await navigate(page, 'part/81/details'); // WID-REV-A
+  await navigate(page, 'stock item/81/details'); // WID-REV-A
   await page.getByText('WID-REV-A', { exact: true }).first().waitFor();
   await page.getByText('In Stock: 165').waitFor();
   await page.getByText('Required: 75').waitFor();
 
-  await navigate(page, 'part/903/details'); // WID-REV-B
+  await navigate(page, 'stock item/903/details'); // WID-REV-B
   await page.getByText('WID-REV-B', { exact: true }).first().waitFor();
 
   await page.getByText('In Stock: 44').waitFor();
@@ -527,14 +527,14 @@ test('Parts - Requirements', async ({ browser }) => {
   await page.getByText('10 / 125').waitFor(); // In production
 
   // Also check requirements for part with open build orders which have been partially consumed
-  await navigate(page, 'part/105/details');
+  await navigate(page, 'stock item/105/details');
 
   await page.getByText('Available: 32').waitFor();
   await page.getByText('In Stock: 34').waitFor();
   await page.getByText(/Required: \d+/).waitFor();
 });
 
-test('Parts - Allocations', async ({ browser }) => {
+test('Stock Items - Allocations', async ({ browser }) => {
   // Let's look at the allocations for a single stock item
   const page = await doCachedLogin(browser, { url: 'stock/item/324/' });
   await loadTab(page, 'Allocations');
@@ -544,7 +544,7 @@ test('Parts - Allocations', async ({ browser }) => {
   await page.getByRole('cell', { name: 'Making tables for SO 0003' }).waitFor();
 
   // Let's look at the allocations for an entire part
-  await navigate(page, 'part/74/details');
+  await navigate(page, 'stock item/74/details');
 
   // Check that the overall allocations are displayed correctly
   await page.getByText('11 / ').waitFor();
@@ -597,13 +597,13 @@ test('Parts - Allocations', async ({ browser }) => {
   await page.keyboard.press('Escape');
 });
 
-test('Parts - Pricing (Nothing, BOM)', async ({ browser }) => {
+test('Stock Items - Pricing (Nothing, BOM)', async ({ browser }) => {
   // Part with no history
-  const page = await doCachedLogin(browser, { url: 'part/82/pricing' });
+  const page = await doCachedLogin(browser, { url: 'stock item/82/pricing' });
 
   await page.getByText('Small plastic enclosure, black').waitFor();
-  await loadTab(page, 'Part Pricing');
-  await page.getByLabel('Part Pricing').getByText('Part Pricing').waitFor();
+  await loadTab(page, 'Stock Item Pricing');
+  await page.getByLabel('Stock Item Pricing').getByText('Stock Item Pricing').waitFor();
   await page.getByRole('button', { name: 'Pricing Overview' }).waitFor();
   await page.getByText('Last Updated').waitFor();
   await page.getByRole('button', { name: 'Purchase History' }).isDisabled();
@@ -611,10 +611,10 @@ test('Parts - Pricing (Nothing, BOM)', async ({ browser }) => {
   await page.getByRole('button', { name: 'Supplier Pricing' }).isDisabled();
 
   // Part with history
-  await navigate(page, 'part/108/pricing', { waitUntil: 'networkidle' });
+  await navigate(page, 'stock item/108/pricing', { waitUntil: 'networkidle' });
   await page.getByText('A chair - with blue paint').waitFor();
-  await loadTab(page, 'Part Pricing');
-  await page.getByLabel('Part Pricing').getByText('Part Pricing').waitFor();
+  await loadTab(page, 'Stock Item Pricing');
+  await page.getByLabel('Stock Item Pricing').getByText('Stock Item Pricing').waitFor();
   await page.getByRole('button', { name: 'Pricing Overview' }).waitFor();
   await page.getByText('Last Updated').waitFor();
   await page.getByRole('button', { name: 'Internal Pricing' }).isDisabled();
@@ -649,15 +649,15 @@ test('Parts - Pricing (Nothing, BOM)', async ({ browser }) => {
     .getByRole('table')
     .getByText('Wood Screw')
     .click();
-  await page.waitForURL('**/part/98/**');
+  await page.waitForURL('**/stock item/98/**');
 });
 
-test('Parts - Pricing (Supplier)', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/55/pricing' });
+test('Stock Items - Pricing (Supplier)', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/55/pricing' });
 
   await page.getByText('Ceramic capacitor, 100nF in').waitFor();
-  await loadTab(page, 'Part Pricing');
-  await page.getByLabel('Part Pricing').getByText('Part Pricing').waitFor();
+  await loadTab(page, 'Stock Item Pricing');
+  await page.getByLabel('Stock Item Pricing').getByText('Stock Item Pricing').waitFor();
   await page.getByRole('button', { name: 'Pricing Overview' }).waitFor();
   await page.getByText('Last Updated').waitFor();
   await page.getByRole('button', { name: 'Purchase History' }).isEnabled();
@@ -672,15 +672,15 @@ test('Parts - Pricing (Supplier)', async ({ browser }) => {
   const target = page.getByText('ARR-26041-LPC').first();
   await target.waitFor();
   await target.click();
-  // await page.waitForURL('**/purchasing/supplier-part/697/');
+  // await page.waitForURL('**/purchasing/supplier-stock item/697/');
 });
 
-test('Parts - Pricing (Variant)', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/106/pricing' });
+test('Stock Items - Pricing (Variant)', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/106/pricing' });
 
   await page.getByText('A chair - available in multiple colors').waitFor();
-  await loadTab(page, 'Part Pricing');
-  await page.getByLabel('Part Pricing').getByText('Part Pricing').waitFor();
+  await loadTab(page, 'Stock Item Pricing');
+  await page.getByLabel('Stock Item Pricing').getByText('Stock Item Pricing').waitFor();
   await page.getByRole('button', { name: 'Pricing Overview' }).waitFor();
   await page.getByText('Last Updated').first().waitFor();
   await page.getByRole('button', { name: 'Internal Pricing' }).isEnabled();
@@ -694,15 +694,15 @@ test('Parts - Pricing (Variant)', async ({ browser }) => {
   const target = page.getByText('Green Chair').first();
   await target.waitFor();
   await target.click();
-  await page.waitForURL('**/part/109/**');
+  await page.waitForURL('**/stock item/109/**');
 });
 
-test('Parts - Pricing (Internal)', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/65/pricing' });
+test('Stock Items - Pricing (Internal)', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/65/pricing' });
 
   await page.getByText('Socket head cap screw, M2').waitFor();
-  await loadTab(page, 'Part Pricing');
-  await page.getByLabel('Part Pricing').getByText('Part Pricing').waitFor();
+  await loadTab(page, 'Stock Item Pricing');
+  await page.getByLabel('Stock Item Pricing').getByText('Stock Item Pricing').waitFor();
   await page.getByRole('button', { name: 'Pricing Overview' }).waitFor();
   await page.getByText('Last Updated').waitFor();
   await page.getByRole('button', { name: 'Purchase History' }).isDisabled();
@@ -716,16 +716,16 @@ test('Parts - Pricing (Internal)', async ({ browser }) => {
   // Internal Pricing - editing
   await page.getByRole('row', { name: '1 NZ$' }).getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
-  await page.getByText('Part *M2x4 SHCSSocket head').click();
-  await page.getByText('Part *M2x4 SHCSSocket head').click();
+  await page.getByText('Stock Item *M2x4 SHCSSocket head').click();
+  await page.getByText('Stock Item *M2x4 SHCSSocket head').click();
 });
 
-test('Parts - Pricing (Purchase)', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/69/pricing' });
+test('Stock Items - Pricing (Purchase)', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/69/pricing' });
 
   await page.getByText('1.25mm Pitch, PicoBlade PCB').waitFor();
-  await loadTab(page, 'Part Pricing');
-  await page.getByLabel('Part Pricing').getByText('Part Pricing').waitFor();
+  await loadTab(page, 'Stock Item Pricing');
+  await page.getByLabel('Stock Item Pricing').getByText('Stock Item Pricing').waitFor();
   await page.getByRole('button', { name: 'Pricing Overview' }).waitFor();
   await page.getByText('Last Updated').waitFor();
   await page.getByRole('button', { name: 'Purchase History' }).isEnabled();
@@ -740,8 +740,8 @@ test('Parts - Pricing (Purchase)', async ({ browser }) => {
   await page.getByText('2022-04-29').waitFor();
 });
 
-test('Parts - Attachments', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/69/attachments' });
+test('Stock Items - Attachments', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/69/attachments' });
 
   // Submit a new external link
   await page.getByLabel('action-button-add-external-').click();
@@ -766,8 +766,8 @@ test('Parts - Attachments', async ({ browser }) => {
   await page.getByRole('button', { name: 'Cancel' }).click();
 });
 
-test('Parts - Parameters by Category', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/category/4/parts' });
+test('Stock Items - Parameters by Category', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/category/4/stock items' });
 
   await showParametricView(page);
 
@@ -801,7 +801,7 @@ test('Parts - Parameters by Category', async ({ browser }) => {
   }
 
   // Finally, let's go to the "capacitors" category, which has a different set of parameter templates
-  await navigate(page, 'part/category/6/parts');
+  await navigate(page, 'stock item/category/6/stock items');
   await showParametricView(page);
   await expectTableColumnCount(page, 7);
 
@@ -818,8 +818,8 @@ test('Parts - Parameters by Category', async ({ browser }) => {
   await showTableView(page);
 });
 
-test('Parts - Parameters', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/915/parameters' });
+test('Stock Items - Parameters', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/915/parameters' });
 
   // Edit parameter defined with a SelectionListEntry
   const animalCell = await page.getByRole('cell', {
@@ -853,11 +853,11 @@ test('Parts - Parameters', async ({ browser }) => {
 
   // check that "is polarized" parameter is not already present - if it is, delete it before proceeding with the rest of the test
   await page
-    .getByText('Is this part polarized?')
+    .getByText('Is this stock item polarized?')
     .waitFor({ state: 'detached', timeout: 1000 })
     .catch(async () => {
       const cell = await page.getByRole('cell', {
-        name: 'Is this part polarized?'
+        name: 'Is this stock item polarized?'
       });
       const row = await getRowFromCell(cell);
       await row.getByLabel(/row-action-menu-/i).click();
@@ -879,7 +879,7 @@ test('Parts - Parameters', async ({ browser }) => {
 
   // Select the "Color" parameter template (should create a "choice" field)
   await page.getByLabel('related-field-template').fill('Color');
-  await page.getByRole('option', { name: 'Color Part color' }).click();
+  await page.getByRole('option', { name: 'Color Stock Item color' }).click();
   await page.getByLabel('choice-field-data').click();
   await page.getByRole('option', { name: 'Green' }).click();
 
@@ -889,13 +889,13 @@ test('Parts - Parameters', async ({ browser }) => {
 
   // Select the "polarized" parameter template (should create a "checkbox" field)
   await page.getByLabel('related-field-template').fill('Polarized');
-  await page.getByRole('option', { name: 'Polarized Is this part' }).click();
+  await page.getByRole('option', { name: 'Polarized Is this stock item' }).click();
 
   // Submit with "false" value
   await page.getByRole('button', { name: 'Submit' }).click();
 
   const cell = await page.getByRole('cell', {
-    name: 'Is this part polarized?'
+    name: 'Is this stock item polarized?'
   });
 
   // Check for the expected values in the table
@@ -918,10 +918,10 @@ test('Parts - Parameters', async ({ browser }) => {
   await page.getByText('No records found').first().waitFor();
 });
 
-test('Parts - Parameter Filtering', async ({ browser }) => {
-  const page = await doCachedLogin(browser, { url: 'part/' });
+test('Stock Items - Parameter Filtering', async ({ browser }) => {
+  const page = await doCachedLogin(browser, { url: 'stock item/' });
 
-  await loadTab(page, 'Parts', true);
+  await loadTab(page, 'Stock Items', true);
 
   await showParametricView(page);
   await clearTableFilters(page);
@@ -939,7 +939,7 @@ test('Parts - Parameter Filtering', async ({ browser }) => {
   await clickOnParamFilter(page, 'Color');
   await page.getByRole('option', { name: 'Red' }).click();
 
-  // Only 10 parts available
+  // Only 10 stock items available
   await page.getByText('/ 10').waitFor();
 
   // Reset the filter
@@ -963,7 +963,7 @@ test('Parts - Notes', async ({ browser }) => {
   // Enable editing
   await page.getByLabel('Enable Editing').waitFor();
 
-  // Use keyboard shortcut to "edit" the part
+  // Use keyboard shortcut to "edit" the stock item
   await page.keyboard.press('Control+E');
   await page.getByLabel('text-field-name', { exact: true }).waitFor();
   await page.getByLabel('text-field-description', { exact: true }).waitFor();
@@ -991,7 +991,7 @@ test('Parts - Revisions', async ({ browser }) => {
   await page.getByText('ENCAB | Encabulator | C').first().waitFor();
   await page.getByText('Select Part Revision').waitFor();
 
-  // Link to the "revision_of" part
+  // Link to the "revision_of" stock item
   await page.getByRole('cell', { name: 'ENCAB | Encabulator | B' }).waitFor();
 
   // Select a revision
@@ -1012,7 +1012,7 @@ test('Parts - Bulk Edit', async ({ browser }) => {
     url: 'part/category/index/parts'
   });
 
-  // Edit the category for multiple parts
+  // Edit the category for multiple stock items
   await page.getByLabel('Select record 1', { exact: true }).click();
   await page.getByLabel('Select record 2', { exact: true }).click();
   await page.getByLabel('action-menu-part-actions').click();
@@ -1031,7 +1031,7 @@ test('Parts - Duplicate', async ({ browser }) => {
     url: 'part/74/details'
   });
 
-  // Open "duplicate part" dialog
+  // Open "duplicate stock item" dialog
   await page.getByLabel('action-menu-part-actions').click();
 
   await page.getByLabel('action-menu-part-actions-duplicate').click();
@@ -1061,14 +1061,14 @@ test('Parts - Import supplier part', async ({ browser }) => {
     plugin: 'samplesupplier'
   });
 
-  // cleanup old imported part if it exists
+  // cleanup old imported stock item if it exists
   await deletePart('BOLT-Steel-M5-5');
   await deletePart('BOLT-M5-5');
 
   await page.reload();
   await page.waitForLoadState('networkidle');
 
-  // Open "Add parts" menu
+  // Open "Add stock items" menu
   await page.getByRole('button', { name: 'action-menu-add-parts' }).click();
 
   await page
@@ -1110,7 +1110,7 @@ test('Parts - Import supplier part', async ({ browser }) => {
     .getByRole('button', { name: 'action-button-import-close' })
     .dispatchEvent('click');
 
-  // cleanup imported part if it exists
+  // cleanup imported stock item if it exists
   await deletePart('BOLT-Steel-M5-5');
   await deletePart('BOLT-M5-5');
 });

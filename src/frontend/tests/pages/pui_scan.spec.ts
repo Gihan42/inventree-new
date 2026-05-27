@@ -19,9 +19,9 @@ test('Barcode Scanning - Dialog', async ({ browser }) => {
   await page.getByText('No match found for barcode').waitFor();
 
   // Attempt scan with "legacy" barcode format
-  await scan(page, '{"part": 15}');
+  await scan(page, '{"stock item": 15}');
 
-  await page.getByText('Part: R_550R_0805_1%', { exact: true }).waitFor();
+  await page.getByText('Stock Item: R_550R_0805_1%', { exact: true }).waitFor();
   await page.getByText('Available:').waitFor();
   await page.getByText('Required:').waitFor();
 
@@ -30,7 +30,7 @@ test('Barcode Scanning - Dialog', async ({ browser }) => {
   await scan(page, 'INV-BO0010');
 
   await page.getByText('Build Order: BO0010').waitFor();
-  await page.getByText('Making a high level assembly part').waitFor();
+  await page.getByText('Making a high level assembly stock item').waitFor();
 });
 
 test('Barcode Scanning - Basic', async ({ browser }) => {
@@ -54,14 +54,14 @@ test('Barcode Scanning - Basic', async ({ browser }) => {
   await page.getByText('No match found for barcode').waitFor();
 });
 
-test('Barcode Scanning - Part', async ({ browser }) => {
+test('Barcode Scanning - Stock Item', async ({ browser }) => {
   const page = await doCachedLogin(browser, { url: 'scan/' });
 
-  await scan(page, '{"part": 1}');
+  await scan(page, '{"stock item": 1}');
 
   await page.getByText('R_10R_0402_1%').waitFor();
   await page.getByText('Stock:').waitFor();
-  await page.getByRole('cell', { name: 'part', exact: true }).waitFor();
+  await page.getByRole('cell', { name: 'stock item', exact: true }).waitFor();
 });
 
 test('Barcode Scanning - Stockitem', async ({ browser }) => {
@@ -165,8 +165,8 @@ test('Barcode Scanning - Forms', async ({ browser }) => {
     .getByRole('button', { name: 'action-button-add-stock-item' })
     .click();
 
-  // Fill out the "part" data
-  await page.getByRole('button', { name: 'barcode-scan-button-part' }).click();
+  // Fill out the "stock item" data
+  await page.getByRole('button', { name: 'barcode-scan-button-stock item' }).click();
   await page
     .getByRole('textbox', { name: 'barcode-scan-keyboard-input' })
     .fill('INV-PA99');

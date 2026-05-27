@@ -49,16 +49,16 @@ test('General - Search', async ({ browser }) => {
 
   await page
     .locator('span')
-    .filter({ hasText: 'Parts - 16 results' })
+    .filter({ hasText: 'Stock Items - 16 results' })
     .first()
     .waitFor();
   await page
     .locator('span')
-    .filter({ hasText: 'Supplier Parts - 138 results' })
+    .filter({ hasText: 'Supplier Stock Items - 138 results' })
     .first()
     .waitFor();
 
   await page.getByLabel('view-all-results-manufacturerpart').click();
-  await page.waitForURL('**/purchasing/index/manufacturer-parts**');
+  await page.waitForURL('**/purchasing/index/manufacturer-stock items**');
   await page.getByRole('cell', { name: 'RT0402BRD07100KL' }).waitFor();
 });

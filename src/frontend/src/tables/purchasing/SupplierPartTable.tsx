@@ -103,7 +103,7 @@ export function SupplierPartTable({
       },
       {
         accessor: 'SKU',
-        title: t`Supplier Part`,
+        title: t`Supplier Stock Item`,
         sortable: true,
         copyable: true
       },
@@ -200,7 +200,7 @@ export function SupplierPartTable({
 
   const addSupplierPart = useCreateApiFormModal({
     url: ApiEndpoints.supplier_part_list,
-    title: t`Add Supplier Part`,
+    title: t`Add Supplier Stock Item`,
     fields: supplierPartFields,
     initialData: {
       part: partId,
@@ -210,7 +210,7 @@ export function SupplierPartTable({
     onFormSuccess: (response: any) => {
       table.refreshTable();
     },
-    successMessage: t`Supplier part created`,
+    successMessage: t`Supplier stock item created`,
     keepOpenOption: true
   });
 
@@ -223,7 +223,7 @@ export function SupplierPartTable({
     return [
       <AddItemButton
         key='add-supplier-part'
-        tooltip={t`Add supplier part`}
+        tooltip={t`Add supplier stock item`}
         onClick={() => addSupplierPart.open()}
         hidden={!user.hasAddRole(UserRoles.purchase_order)}
       />,
@@ -231,7 +231,7 @@ export function SupplierPartTable({
         key='import-part'
         icon={<IconPackageImport />}
         color='green'
-        tooltip={t`Import supplier part`}
+        tooltip={t`Import supplier stock item`}
         onClick={() => importPartWizard.openWizard()}
         hidden={
           supplierPlugins.length === 0 ||
@@ -247,17 +247,17 @@ export function SupplierPartTable({
       {
         name: 'active',
         label: t`Active`,
-        description: t`Show active supplier parts`
+        description: t`Show active supplier stock items`
       },
       {
         name: 'primary',
         label: t`Primary`,
-        description: t`Show primary supplier parts`
+        description: t`Show primary supplier stock items`
       },
       {
         name: 'part_active',
-        label: t`Active Part`,
-        description: t`Show active internal parts`
+        label: t`Active Stock Item`,
+        description: t`Show active internal stock items`
       },
       {
         name: 'supplier_active',
@@ -267,7 +267,7 @@ export function SupplierPartTable({
       {
         name: 'has_stock',
         label: t`In Stock`,
-        description: t`Show supplier parts with stock`
+        description: t`Show supplier stock items with stock`
       }
     ];
   }, []);
@@ -280,7 +280,7 @@ export function SupplierPartTable({
   const editSupplierPart = useEditApiFormModal({
     url: ApiEndpoints.supplier_part_list,
     pk: selectedSupplierPart?.pk,
-    title: t`Edit Supplier Part`,
+    title: t`Edit Supplier Stock Item`,
     fields: useMemo(() => editSupplierPartFields, [editSupplierPartFields]),
     onFormSuccess: (response: any) => {
       table.refreshTable();
@@ -289,7 +289,7 @@ export function SupplierPartTable({
 
   const duplicateSupplierPart = useCreateApiFormModal({
     url: ApiEndpoints.supplier_part_list,
-    title: t`Add Supplier Part`,
+    title: t`Add Supplier Stock Item`,
     fields: useMemo(() => editSupplierPartFields, [editSupplierPartFields]),
     initialData: {
       ...selectedSupplierPart,
@@ -299,13 +299,13 @@ export function SupplierPartTable({
     onFormSuccess: (response: any) => {
       table.refreshTable();
     },
-    successMessage: t`Supplier part created`
+    successMessage: t`Supplier stock item created`
   });
 
   const deleteSupplierPart = useDeleteApiFormModal({
     url: ApiEndpoints.supplier_part_list,
     pk: selectedSupplierPart?.pk,
-    title: t`Delete Supplier Part`,
+    title: t`Delete Supplier Stock Item`,
     table: table
   });
 

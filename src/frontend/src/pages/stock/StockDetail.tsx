@@ -145,7 +145,7 @@ export default function StockDetail() {
     const tl: DetailsField[] = [
       {
         name: 'part',
-        label: t`Base Part`,
+        label: t`Base Stock Item`,
         type: 'link',
         model: ModelType.part
       },
@@ -287,7 +287,7 @@ export default function StockDetail() {
     const bl: DetailsField[] = [
       {
         name: 'supplier_part',
-        label: t`Supplier Part`,
+        label: t`Supplier Stock Item`,
         type: 'link',
         model_field: 'SKU',
         model: ModelType.supplierpart,
@@ -923,7 +923,7 @@ export default function StockDetail() {
           }),
           {
             name: t`Convert`,
-            tooltip: t`Convert this stock item to a different part`,
+            tooltip: t`Convert this stock item to a different stock item`,
             hidden: !user.hasChangeRole(UserRoles.stock) || !canConvert,
             icon: <IconTransform color='blue' />,
             onClick: () => convertStockItem.open()

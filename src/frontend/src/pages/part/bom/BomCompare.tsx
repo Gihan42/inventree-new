@@ -180,8 +180,8 @@ function BomTableRow({
               {partMatch
                 ? t`No changes`
                 : !!item.primary
-                  ? t`Part removed from BOM`
-                  : t`Part added to BOM`}
+                  ? t`Stock Item removed from BOM`
+                  : t`Stock Item added to BOM`}
             </Text>
           )}
         </Group>
@@ -200,7 +200,7 @@ function BomTable({
       <Table>
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>{t`Part`}</Table.Th>
+            <Table.Th>{t`Stock Item`}</Table.Th>
             <Table.Th>{t`Quantity`}</Table.Th>
             <Table.Th>{t`Changes`}</Table.Th>
           </Table.Tr>
@@ -410,9 +410,9 @@ export function BomCompareDrawer({
               defaultValue={'all'}
               onChange={(value) => setDisplayMode(value as any)}
               data={[
-                { value: 'all', label: t`Show all Parts` },
-                { value: 'different', label: t`Show different Parts` },
-                { value: 'common', label: t`Show common Parts` }
+                { value: 'all', label: t`Show all Stock Items` },
+                { value: 'different', label: t`Show different Stock Items` },
+                { value: 'common', label: t`Show common Stock Items` }
               ]}
             />
           </SimpleGrid>

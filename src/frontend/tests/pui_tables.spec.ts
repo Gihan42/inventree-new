@@ -20,8 +20,8 @@ test('Tables - Filters', async ({ browser }) => {
 
   await clearTableFilters(page);
 
-  // Head to the "part list" page
-  await navigate(page, 'part/category/index/parts/');
+  // Head to the "stock item list" page
+  await navigate(page, 'stock item/category/index/stock items/');
 
   await setTableChoiceFilter(page, 'Assembly', 'Yes');
 
@@ -107,7 +107,7 @@ test('Tables - Sorting', async ({ browser }) => {
   });
 
   // Stock table sorting
-  await toggleColumnSorting(page, 'Part');
+  await toggleColumnSorting(page, 'Stock Item');
   await toggleColumnSorting(page, 'IPN');
   await toggleColumnSorting(page, 'Stock');
   await toggleColumnSorting(page, 'Status');

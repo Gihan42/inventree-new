@@ -104,7 +104,7 @@ export function usePartFields({
       starred: {
         field_type: 'boolean',
         label: t`Subscribed`,
-        description: t`Subscribe to notifications for this part`,
+        description: t`Subscribe to notifications for this stock item`,
         disabled: false,
         required: false
       }
@@ -218,7 +218,7 @@ export function partCategoryFields({
   const fields: ApiFormFieldSet = useMemo(() => {
     const fields: ApiFormFieldSet = {
       parent: {
-        description: t`Parent part category`,
+        description: t`Parent stock item category`,
         required: false
       },
       name: {},

@@ -32,7 +32,7 @@ test('Importing - Admin Center', async ({ browser }) => {
   await page.getByRole('button', { name: 'Submit' }).click();
 
   await page.getByText('Select the parent assembly').waitFor();
-  await page.getByText('Select the component part').waitFor();
+  await page.getByText('Select the component stock item').waitFor();
   await page.getByText('Existing database identifier for the record').waitFor();
 
   await page
@@ -73,7 +73,7 @@ test('Importing - Admin Center', async ({ browser }) => {
 test('Importing - BOM', async ({ browser }) => {
   const page = await doCachedLogin(browser, {
     user: stevenuser,
-    url: 'part/109/bom'
+    url: 'stock item/109/bom'
   });
 
   // Enable BOM editing
@@ -195,7 +195,7 @@ test('Importing - Natural Keys', async ({ browser }) => {
 
   // Select different columns for data import
   // We will use the "SKU" field to map to the supplier part
-  await page.getByRole('textbox', { name: 'import-column-map-part' }).click();
+  await page.getByRole('textbox', { name: 'import-column-map-stock item' }).click();
   await page.getByRole('option', { name: 'SKU' }).click();
 
   // Other import fields will be left as default

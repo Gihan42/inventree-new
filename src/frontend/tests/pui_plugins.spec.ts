@@ -163,11 +163,11 @@ test('Plugins - Panels', async ({ browser }) => {
     state: true
   });
 
-  // Navigate to the "part" page
-  await navigate(page, 'part/69/');
+  // Navigate to the "stock item" page
+  await navigate(page, 'stock item/69/');
 
   // Ensure basic part tab is available
-  await loadTab(page, 'Part Details');
+  await loadTab(page, 'Stock Item Details');
 
   // Allow time for the plugin panels to load (they are loaded asynchronously)
   await page.waitForLoadState('networkidle');
@@ -181,7 +181,7 @@ test('Plugins - Panels', async ({ browser }) => {
     .getByText('This panel has been dynamically rendered by the plugin system')
     .waitFor();
 
-  await loadTab(page, 'Part Panel');
+  await loadTab(page, 'Stock Item Panel');
   await page.getByText('This content has been rendered by a custom plugin');
 
   // Disable the plugin, and ensure it is no longer visible

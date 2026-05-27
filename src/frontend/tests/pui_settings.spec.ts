@@ -176,7 +176,7 @@ test('Settings - Global', async ({ browser }) => {
   await loadTab(page, 'Authentication');
   await loadTab(page, 'Barcodes');
   await loadTab(page, 'Pricing');
-  await loadTab(page, 'Parts');
+  await loadTab(page, 'Stock Items');
   await loadTab(page, 'Stock', true);
 
   await loadTab(page, 'Notifications');
@@ -236,7 +236,7 @@ test('Settings - Admin', async ({ browser }) => {
   await loadTab(page, 'Notifications');
   await loadTab(page, 'Pricing');
   await loadTab(page, 'Reporting');
-  await loadTab(page, 'Parts');
+  await loadTab(page, 'Stock Items');
   await loadTab(page, 'Stock');
   await loadTab(page, 'Manufacturing');
   await loadTab(page, 'Purchasing');
@@ -480,7 +480,7 @@ test('Settings - Admin - Parameter', async ({ browser }) => {
   await page.getByRole('cell', { name: 'my custom parameter' }).click();
 
   // Fill parameter
-  await navigate(page, 'part/104/parameters/');
+  await navigate(page, 'stock item/104/parameters/');
   await page.getByLabel('Parameters').getByText('Parameters').waitFor();
   await page.waitForLoadState('networkidle');
   await page

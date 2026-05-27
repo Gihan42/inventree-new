@@ -211,7 +211,7 @@ export default function SystemSettings() {
       },
       {
         name: 'parts',
-        label: t`Parts`,
+        label: t`Stock Items`,
         icon: <IconBox />,
         content: (
           <Stack gap='xs'>
@@ -230,7 +230,7 @@ export default function SystemSettings() {
               ]}
             />
             <GlobalSettingList
-              heading={t`Part Creation`}
+              heading={t`Stock Item Creation`}
               keys={[
                 'PART_CREATE_INITIAL',
                 'PART_CREATE_SUPPLIER',
@@ -280,7 +280,7 @@ export default function SystemSettings() {
               ]}
             />
             <GlobalSettingList
-              heading={t`Part Stocktake`}
+              heading={t`Stock Item Stocktake`}
               keys={[
                 'STOCKTAKE_ENABLE',
                 'STOCKTAKE_EXCLUDE_EXTERNAL',

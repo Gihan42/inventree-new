@@ -340,7 +340,7 @@ export function IncludeVariantsFilter(): TableFilter {
     name: 'include_variants',
     type: 'boolean',
     label: t`Include Variants`,
-    description: t`Include results for part variants`
+    description: t`Include results for stock item variants`
   };
 }
 
@@ -464,8 +464,8 @@ export function IssuedByFilter(): TableFilter {
 export function PartCategoryFilter(): TableFilter {
   return {
     name: 'category',
-    label: t`Part Category`,
-    description: t`Filter by part category`,
+    label: t`Stock Item Category`,
+    description: t`Filter by stock item category`,
     apiUrl: apiUrl(ApiEndpoints.category_list),
     model: ModelType.partcategory,
     modelRenderer: (instance: any) => instance.name

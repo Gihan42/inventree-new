@@ -67,7 +67,7 @@ function DrawerContent({ closeFunc }: Readonly<{ closeFunc?: () => void }>) {
       },
       {
         id: 'parts',
-        title: t`Parts`,
+        title: t`Stock Items`,
         hidden: !user.hasViewPermission(ModelType.part),
         link: '/part',
         icon: 'part'
