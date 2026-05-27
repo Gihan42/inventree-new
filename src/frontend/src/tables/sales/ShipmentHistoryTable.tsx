@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { useCallback, useMemo, useState, useEffect } from 'react';
-import { IconEdit, IconPrinter, IconSearch } from '@tabler/icons-react';
-import { Anchor, Badge, Modal, Table, Group, Button, TextInput, Skeleton, Stack, Text, ActionIcon, Tooltip } from '@mantine/core';
+import { IconEdit, IconPrinter, IconSearch, IconCheck, IconPlus } from '@tabler/icons-react';
+import { Anchor, Badge, Modal, Table, Group, Button, TextInput, Skeleton, Stack, Text, ActionIcon, Tooltip, NumberInput, Popover } from '@mantine/core';
 
 import { ApiEndpoints } from '@lib/enums/ApiEndpoints';
 import { ModelType } from '@lib/enums/ModelType';
@@ -45,6 +45,58 @@ export default function ShipmentHistoryTable({
   // States for allocation inline editing inside the modal
   const [selectedAllocation, setSelectedAllocation] = useState<any>({});
   const [editModalOpen, setEditModalOpen] = useState(false);
+
+  // States for interactive inline counting and one-by-one sales adding
+  const [tempReturns, setTempReturns] = useState<Record<number, number>>({});
+  const [saleIncrements, setSaleIncrements] = useState<Record<number, number>>({});
+  const [savingPartId, setSavingPartId] = useState<number | null>(null);
+
+  const handleUpdateAllocation = (
+    alloc: any,
+    newReturnedQty: number | null,
+    newSalesQty: number | null,
+    partId: number
+  ) => {
+    if (!alloc?.pk) return;
+    setSavingPartId(partId);
+
+    const patchData: any = {};
+    if (newReturnedQty !== null) patchData.actual_returned_qty = newReturnedQty;
+    if (newSalesQty !== null) patchData.sales_qty = newSalesQty;
+
+    api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), patchData)
+      .then(() => {
+        setRefreshModalCount((prev) => prev + 1);
+        table.refreshTable();
+        if (newReturnedQty !== null) {
+          setTempReturns((prev) => {
+            const next = { ...prev };
+            delete next[partId];
+            return next;
+          });
+        }
+      })
+      .catch((err) => {
+        console.error(err);
+      })
+      .finally(() => {
+        setSavingPartId(null);
+      });
+  };
+
+  const handleAddSale = (
+    alloc: any,
+    currentSalesQty: number,
+    increment: number,
+    partId: number
+  ) => {
+    const newSalesQty = currentSalesQty + increment;
+    handleUpdateAllocation(alloc, null, newSalesQty, partId);
+    setSaleIncrements((prev) => ({
+      ...prev,
+      [partId]: 1
+    }));
+  };
 
   // Fetch allocations for the clicked shipment
   useEffect(() => {
@@ -269,7 +321,7 @@ export default function ShipmentHistoryTable({
         render: (record: any) => {
           const variance = Number(record.total_variance || 0);
           const varianceStr = variance > 0 ? `+${variance}` : `${variance}`;
-          const color = variance < 0 ? 'red' : variance > 0 ? 'teal' : 'gray';
+          const color = variance < 0 ? 'red' : 'green';
           return (
             <Badge color={color} variant="light">
               {varianceStr}
@@ -360,7 +412,7 @@ export default function ShipmentHistoryTable({
                   <Table.Th style={{ fontSize: '12px' }}>{t`Serial/Batch`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Sales Qty`}</Table.Th>
-                  <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Returned Qty`}</Table.Th>
+                  <Table.Th style={{ fontSize: '12px', textAlign: 'right', width: '140px' }}>{t`Returned Qty`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Variance`}</Table.Th>
                   {canUpdateQty && <Table.Th style={{ width: '60px' }} />}
                 </Table.Tr>
@@ -370,9 +422,17 @@ export default function ShipmentHistoryTable({
                   const allocated = Number(group.allocated || 0);
                   const sales = Number(group.sales || 0);
                   const returned = Number(group.returned || 0);
-                  const variance = (sales + returned) - allocated;
+                  
+                  // Compute temp value of returned quantity
+                  const currentTempReturned = tempReturns[group.part_detail?.pk] !== undefined
+                    ? tempReturns[group.part_detail?.pk]
+                    : returned;
+                    
+                  const variance = (sales + currentTempReturned) - allocated;
                   const varianceStr = variance > 0 ? `+${variance}` : `${variance}`;
-                  const color = variance < 0 ? 'red' : variance > 0 ? 'teal' : 'gray';
+                  const color = variance < 0 ? 'red' : 'green';
+
+                  const hasReturnedChanged = tempReturns[group.part_detail?.pk] !== undefined && tempReturns[group.part_detail?.pk] !== returned;
 
                   return (
                     <Table.Tr key={group.part_detail?.pk}>
@@ -411,8 +471,84 @@ export default function ShipmentHistoryTable({
                         ) : '---'}
                       </Table.Td>
                       <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>{allocated}</Table.Td>
-                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }} fw={600}>{sales}</Table.Td>
-                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }} fw={600}>{returned}</Table.Td>
+                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
+                        <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
+                          <Text fw={600}>{sales}</Text>
+                          {canUpdateQty && (
+                            <Popover
+                              width={200}
+                              position="bottom"
+                              withArrow
+                              shadow="md"
+                              trapFocus
+                            >
+                              <Popover.Target>
+                                <Tooltip label={t`Add Sale`}>
+                                  <ActionIcon size="xs" color="blue" variant="subtle">
+                                    <IconPlus size={14} />
+                                  </ActionIcon>
+                                </Tooltip>
+                              </Popover.Target>
+                              <Popover.Dropdown>
+                                <Stack gap="xs">
+                                  <Text size="xs" fw={600}>{t`Record New Sale`}</Text>
+                                  <NumberInput
+                                    placeholder={t`Sale Qty`}
+                                    value={saleIncrements[group.part_detail?.pk] || 1}
+                                    onChange={(val) => setSaleIncrements(prev => ({
+                                      ...prev,
+                                      [group.part_detail?.pk]: Number(val || 1)
+                                    }))}
+                                    min={1}
+                                    step={1}
+                                    size="xs"
+                                  />
+                                  <Button
+                                    size="xs"
+                                    color="green"
+                                    loading={savingPartId === group.part_detail?.pk}
+                                    onClick={() => handleAddSale(group.allocations[0], sales, saleIncrements[group.part_detail?.pk] || 1, group.part_detail?.pk)}
+                                  >
+                                    {t`Add`}
+                                  </Button>
+                                </Stack>
+                              </Popover.Dropdown>
+                            </Popover>
+                          )}
+                        </Group>
+                      </Table.Td>
+                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
+                        {canUpdateQty ? (
+                          <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
+                            <NumberInput
+                              value={currentTempReturned}
+                              onChange={(val) => {
+                                setTempReturns((prev) => ({
+                                  ...prev,
+                                  [group.part_detail?.pk]: Number(val || 0)
+                                }));
+                              }}
+                              min={0}
+                              step={1}
+                              size="xs"
+                              style={{ width: '70px' }}
+                            />
+                            {hasReturnedChanged && (
+                              <ActionIcon
+                                size="xs"
+                                color="green"
+                                variant="light"
+                                loading={savingPartId === group.part_detail?.pk}
+                                onClick={() => handleUpdateAllocation(group.allocations[0], tempReturns[group.part_detail?.pk], null, group.part_detail?.pk)}
+                              >
+                                <IconCheck size={14} />
+                              </ActionIcon>
+                            )}
+                          </Group>
+                        ) : (
+                          <Text fw={600}>{returned}</Text>
+                        )}
+                      </Table.Td>
                       <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
                         <Badge color={color} variant="light">
                           {varianceStr}
