@@ -666,6 +666,10 @@ export function InvenTreeTableInternal<T extends Record<string, any>>({
         return;
       }
 
+      if (column.noLink) {
+        return;
+      }
+
       if (props.onCellClick) {
         props.onCellClick({ event, record, index, column, columnIndex });
       } else if (props.onRowClick) {

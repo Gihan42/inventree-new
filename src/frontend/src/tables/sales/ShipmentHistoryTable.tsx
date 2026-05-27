@@ -240,11 +240,7 @@ export default function ShipmentHistoryTable({
         accessor: 'order_detail.reference',
         title: t`Sales Order`,
         sortable: true,
-        render: (record: any) => record.order_detail ? (
-          <Anchor href={getDetailUrl(ModelType.salesorder, record.order)}>
-            {record.order_detail.reference}
-          </Anchor>
-        ) : '---'
+        render: (record: any) => record.order_detail ? record.order_detail.reference : '---'
       });
     }
 
@@ -252,18 +248,7 @@ export default function ShipmentHistoryTable({
       {
         accessor: 'reference',
         title: t`Shipment`,
-        sortable: true,
-        render: (record: any) => (
-          <Anchor
-            onClick={(e) => {
-              e.preventDefault();
-              setSelectedShipment(record);
-              setModalOpen(true);
-            }}
-          >
-            {record.reference}
-          </Anchor>
-        )
+        sortable: true
       },
       {
         accessor: 'shipment_date',

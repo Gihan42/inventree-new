@@ -136,7 +136,8 @@ export default function SalesOrderShipmentTable({
         title: t`Sales Order`,
         hidden: !showOrderInfo,
         sortable: false,
-        copyable: true
+        copyable: true,
+        noLink: true
       },
       StatusColumn({
         switchable: true,

@@ -123,6 +123,7 @@ export type TableColumnProps<T = any> = {
   style?: MantineStyleProp;
   copyable?: boolean | ((record: T) => string);
   copyAccessor?: string;
+  noLink?: boolean;
 };
 
 /**
