@@ -47,7 +47,6 @@ import {
   type DetailsField,
   DetailsTable
 } from '../../components/details/Details';
-import DetailsBadge from '../../components/details/DetailsBadge';
 import { DetailsImage } from '../../components/details/DetailsImage';
 import { ItemDetailsGrid } from '../../components/details/ItemDetails';
 import {
@@ -287,9 +286,11 @@ export function ShipmentDeliveryBreakdown({
       );
 
       if (existingShopAlloc) {
+        const newReturnedQty = Number(existingShopAlloc.actual_returned_qty || 0) + Number(alloc.actual_returned_qty || 0);
         promises.push(
           api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, existingShopAlloc.pk), {
-            quantity: Number(existingShopAlloc.quantity || 0) + assignQty
+            quantity: Number(existingShopAlloc.quantity || 0) + assignQty,
+            actual_returned_qty: newReturnedQty
           })
         );
         if (assignQty === alloc.quantity) {
@@ -353,9 +354,11 @@ export function ShipmentDeliveryBreakdown({
         );
 
         if (existingShopAlloc) {
+          const newReturnedQty = Number(existingShopAlloc.actual_returned_qty || 0) + Number(alloc.actual_returned_qty || 0);
           patchPromises.push(
             api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, existingShopAlloc.pk), {
-              quantity: Number(existingShopAlloc.quantity || 0) + assignQty
+              quantity: Number(existingShopAlloc.quantity || 0) + assignQty,
+              actual_returned_qty: newReturnedQty
             })
           );
           if (assignQty === alloc.quantity) {
@@ -412,8 +415,10 @@ export function ShipmentDeliveryBreakdown({
 
     if (otherUnassigned) {
       const newQty = Number(otherUnassigned.quantity || 0) + Number(allocToUnassign.quantity || 0);
+      const newReturnedQty = Number(otherUnassigned.actual_returned_qty || 0) + Number(allocToUnassign.actual_returned_qty || 0);
       api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, otherUnassigned.pk), {
-        quantity: newQty
+        quantity: newQty,
+        actual_returned_qty: newReturnedQty
       })
         .then(() => {
           return api.delete(apiUrl(ApiEndpoints.sales_order_allocation_list, allocationId));
@@ -1246,31 +1251,8 @@ export default function SalesOrderShipmentDetail() {
   });
 
   const shipmentBadges = useMemo(() => {
-    if (shipmentQuery.isFetching) {
-      return [];
-    }
-
-    return [
-      <DetailsBadge
-        key='ongoing'
-        label={t`Ongoing`}
-        color='orange'
-        visible={!isPending && shipment.metadata?.closed !== true && (totalQty === 0 || unassignedQty > 0)}
-      />,
-      <DetailsBadge
-        key='completed'
-        label={t`Completed`}
-        color='teal'
-        visible={!isPending && (shipment.metadata?.closed === true || (totalQty > 0 && unassignedQty === 0))}
-      />,
-      <DetailsBadge
-        key='delivered'
-        label={t`Delivered`}
-        color='blue'
-        visible={!!shipment.delivery_date}
-      />
-    ];
-  }, [isPending, shipment.deliveryDate, shipmentQuery.isFetching, totalQty, unassignedQty]);
+    return [];
+  }, []);
 
   const shipmentActions = useMemo(() => {
     const canEdit: boolean = user.hasChangePermission(
