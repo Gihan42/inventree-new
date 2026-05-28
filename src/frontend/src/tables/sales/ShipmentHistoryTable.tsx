@@ -390,16 +390,34 @@ export default function ShipmentHistoryTable({
                 style={{ flexGrow: 1 }}
               />
             </Group>
-            <Button
-              size="xs"
-              variant="outline"
-              color="blue"
-              leftSection={<IconPrinter size={14} />}
-              onClick={handlePrintBreakdown}
-              disabled={groupedAllocations.length === 0}
-            >
-              {t`Print Breakdown`}
-            </Button>
+            <Group gap="xs">
+              {canUpdateQty && selectedShipment?.metadata?.closed !== true && (
+                <Button
+                  size="xs"
+                  variant="filled"
+                  color="blue"
+                  leftSection={<IconPlus size={14} />}
+                  onClick={() => {
+                    setModalOpen(false);
+                    setSelectedShipment(null);
+                    setStockItemSearch('');
+                    navigate(`/sales/shipment/${selectedShipment?.pk}/breakdown`);
+                  }}
+                >
+                  {t`Add Sales`}
+                </Button>
+              )}
+              <Button
+                size="xs"
+                variant="outline"
+                color="blue"
+                leftSection={<IconPrinter size={14} />}
+                onClick={handlePrintBreakdown}
+                disabled={groupedAllocations.length === 0}
+              >
+                {t`Print Breakdown`}
+              </Button>
+            </Group>
           </Group>
 
           {allocationsLoading ? (
@@ -478,23 +496,6 @@ export default function ShipmentHistoryTable({
                       <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
                         <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
                           <Text fw={600}>{sales}</Text>
-                          {canUpdateQty && selectedShipment?.metadata?.closed !== true && (
-                            <Tooltip label={t`Add Sale in Delivery Breakdown`}>
-                              <ActionIcon
-                                size="xs"
-                                color="blue"
-                                variant="subtle"
-                                onClick={() => {
-                                  setModalOpen(false);
-                                  setSelectedShipment(null);
-                                  setStockItemSearch('');
-                                  navigate(`/sales/shipment/${selectedShipment?.pk}/breakdown#part-${group.part_detail?.pk}`);
-                                }}
-                              >
-                                <IconPlus size={14} />
-                              </ActionIcon>
-                            </Tooltip>
-                          )}
                         </Group>
                       </Table.Td>
                       <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
