@@ -20,6 +20,7 @@ import { DateColumn } from '../ColumnRenderers';
 import { api } from '../../App';
 import { type RowAction } from '@lib/components/RowActions';
 import { useNavigate } from 'react-router-dom';
+import dayjs from 'dayjs';
 
 export default function ShipmentHistoryTable({
   shipmentId,
@@ -52,12 +53,68 @@ export default function ShipmentHistoryTable({
   useEffect(() => {
     const handleRefreshModal = () => {
       setRefreshModalCount((prev) => prev + 1);
+      table.refreshTable();
     };
     window.addEventListener('refresh-shipment-data', handleRefreshModal);
     return () => {
       window.removeEventListener('refresh-shipment-data', handleRefreshModal);
     };
-  }, []);
+  }, [table]);
+
+  const handleCompleteShipment = (record: any) => {
+    const confirmComplete = window.confirm(
+      t`Are you sure you want to complete and close shipment ${record.reference}? This will finalize all quantities and disable further editing.`
+    );
+    if (!confirmComplete) return;
+
+    const performPatch = () => {
+      return api.patch(apiUrl(ApiEndpoints.sales_order_shipment_list, record.pk), {
+        metadata: {
+          ...record.metadata,
+          closed: true
+        }
+      });
+    };
+
+    if (record.shipment_date) {
+      performPatch()
+        .then(() => {
+          table.refreshTable();
+          window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+        })
+        .catch((err) => {
+          console.error(err);
+        });
+    } else {
+      api.post(apiUrl(ApiEndpoints.sales_order_shipment_complete, record.pk), {
+        shipment_date: dayjs().format('YYYY-MM-DD')
+      })
+        .then(() => {
+          return performPatch();
+        })
+        .then(() => {
+          table.refreshTable();
+          window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+
+          // Refresh a second time after 1.5s to ensure the backend async completion task has settled
+          setTimeout(() => {
+            table.refreshTable();
+            window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+          }, 1500);
+        })
+        .catch((err) => {
+          console.error(err);
+          performPatch()
+            .then(() => {
+              table.refreshTable();
+              window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+            })
+            .catch((patchErr) => {
+              console.error(patchErr);
+            });
+        });
+    }
+  };
 
   // States for interactive inline counting and one-by-one sales adding
   const [tempReturns, setTempReturns] = useState<Record<number, number>>({});
@@ -310,6 +367,11 @@ export default function ShipmentHistoryTable({
 
     columns.push(
       {
+        accessor: 'pk',
+        title: t`ID`,
+        sortable: true
+      },
+      {
         accessor: 'reference',
         title: t`Shipment`,
         sortable: true
@@ -363,6 +425,27 @@ export default function ShipmentHistoryTable({
         accessor: 'invoice_number',
         title: t`Invoice Number`,
         sortable: false
+      },
+      {
+        accessor: 'complete_action',
+        title: t`Complete`,
+        sortable: false,
+        render: (record: any) => {
+          const isCompleted = record.metadata?.closed === true;
+          return (
+            <Button
+              size="xs"
+              color="teal"
+              disabled={isCompleted}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleCompleteShipment(record);
+              }}
+            >
+              {t`Complete`}
+            </Button>
+          );
+        }
       }
     );
 

@@ -1433,6 +1433,7 @@ class SalesOrderShipmentSerializer(
             'barcode_hash',
             'link',
             'notes',
+            'metadata',
             # Extra detail fields
             'parameters',
             'checked_by_detail',
@@ -1452,8 +1453,19 @@ class SalesOrderShipmentSerializer(
         for alloc in allocations:
             allocated = float(alloc.quantity or 0)
             is_closed = instance.metadata.get('closed', False) if instance.metadata else False
-            has_explicit = alloc.sales_qty or alloc.actual_returned_qty
-            sales = float(alloc.sales_qty or 0) if (has_explicit or is_closed) else 0.0
+            
+            # Treat shop assignment as implicit sales quantity of 'allocated' by default
+            default_sales = allocated if alloc.shop_id is not None else 0.0
+            
+            # Check if there is explicit sales/returns recorded
+            has_explicit = (alloc.sales_qty is not None and alloc.sales_qty > 0) or (alloc.actual_returned_qty is not None and alloc.actual_returned_qty > 0)
+            
+            if is_closed or has_explicit:
+                # Use sales_qty if explicitly set > 0, otherwise default to default_sales
+                sales = float(alloc.sales_qty) if (alloc.sales_qty is not None and alloc.sales_qty > 0) else default_sales
+            else:
+                sales = 0.0
+                
             returned = float(alloc.actual_returned_qty or 0)
             variance = (sales + returned) - allocated
             total += variance

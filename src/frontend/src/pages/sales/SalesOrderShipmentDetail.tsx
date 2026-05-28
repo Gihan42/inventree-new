@@ -1252,24 +1252,6 @@ export default function SalesOrderShipmentDetail() {
 
     return [
       <DetailsBadge
-        key='pending'
-        label={t`Pending`}
-        color='gray'
-        visible={isPending}
-      />,
-      <DetailsBadge
-        key='checked'
-        label={t`Checked`}
-        color='green'
-        visible={isPending && isChecked}
-      />,
-      <DetailsBadge
-        key='not-checked'
-        label={t`Not Checked`}
-        color='red'
-        visible={isPending && !isChecked}
-      />,
-      <DetailsBadge
         key='ongoing'
         label={t`Ongoing`}
         color='orange'
@@ -1288,7 +1270,7 @@ export default function SalesOrderShipmentDetail() {
         visible={!!shipment.delivery_date}
       />
     ];
-  }, [isPending, isChecked, shipment.deliveryDate, shipmentQuery.isFetching, totalQty, unassignedQty]);
+  }, [isPending, shipment.deliveryDate, shipmentQuery.isFetching, totalQty, unassignedQty]);
 
   const shipmentActions = useMemo(() => {
     const canEdit: boolean = user.hasChangePermission(
@@ -1296,30 +1278,6 @@ export default function SalesOrderShipmentDetail() {
     );
 
     return [
-      <PrimaryActionButton
-        key='send-shipment'
-        title={t`Send Shipment`}
-        icon='sales_orders'
-        hidden={!isPending}
-        color='green'
-        onClick={() => {
-          completeShipment.open();
-        }}
-      />,
-      <Button
-        key='close-shipment'
-        radius='sm'
-        p='xs'
-        color='teal'
-        leftSection={<IconCheck size={16} />}
-        hidden={isPending || shipment.metadata?.closed === true}
-        disabled={!(totalQty > 0 && unassignedQty === 0)}
-        onClick={() => {
-          handleCloseShipment();
-        }}
-      >
-        {t`Submit & Close Shipment`}
-      </Button>,
       <AdminButton model={ModelType.salesordershipment} id={shipment.pk} />,
       <BarcodeActionDropdown
         key='barcode'
