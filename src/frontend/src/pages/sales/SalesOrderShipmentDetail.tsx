@@ -96,13 +96,13 @@ export function ShipmentDeliveryBreakdown({
   const [allocations, setAllocations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshCount, setRefreshCount] = useState(0);
-  const [assigningId, setAssigningId] = useState<number | null>(null);
+  const [assigningId, setAssigningId] = useState<string | number | null>(null);
 
   // selectedShops handles the shop select dropdown in the unassigned list
-  const [selectedShops, setSelectedShops] = useState<Record<number, string>>({});
+  const [selectedShops, setSelectedShops] = useState<Record<string, string>>({});
 
   // assigningQuantities handles the split quantity NumberInput in the unassigned list
-  const [assigningQuantities, setAssigningQuantities] = useState<Record<number, number>>({});
+  const [assigningQuantities, setAssigningQuantities] = useState<Record<string, number>>({});
 
 
 
@@ -200,11 +200,13 @@ export function ShipmentDeliveryBreakdown({
         setShops(shopsRes.data || []);
         setAllocations(allocationsRes.data || []);
 
-        // Initialize assigningQuantities with current quantity of allocation
-        const initialQuantities: Record<number, number> = {};
+        // Initialize assigningQuantities with current quantity of grouped allocations
+        const initialQuantities: Record<string, number> = {};
         if (allocationsRes.data) {
-          allocationsRes.data.forEach((alloc: any) => {
-            initialQuantities[alloc.pk] = alloc.quantity;
+          allocationsRes.data.filter((a: any) => !a.shop).forEach((alloc: any) => {
+            const key = `${alloc.part_detail?.pk || ''}-${alloc.serial || ''}-${alloc.item_detail?.batch || ''}`;
+            if (!initialQuantities[key]) initialQuantities[key] = 0;
+            initialQuantities[key] += alloc.quantity || 0;
           });
         }
         setAssigningQuantities(initialQuantities);
@@ -215,30 +217,74 @@ export function ShipmentDeliveryBreakdown({
       .finally(() => {
         if (active) setLoading(false);
       });
-
     return () => {
       active = false;
     };
   }, [shipmentId, refreshCount]);
 
+  // Calculate statistics
+  const totalAllocationsQty = allocations.reduce((acc, a) => acc + (a.quantity || 0), 0);
+  const assignedAllocationsQty = allocations
+    .filter((a) => !!a.shop)
+    .reduce((acc, a) => acc + (a.quantity || 0), 0);
+  const unassignedAllocations = allocations.filter((a) => !a.shop);
+  const unassignedAllocationsQty = unassignedAllocations.reduce(
+    (acc, a) => acc + (a.quantity || 0),
+    0
+  );
+  
+  const groupedUnassignedAllocations = useMemo(() => {
+    const map = new Map<string, any>();
+    unassignedAllocations.forEach((alloc) => {
+      const key = `${alloc.part_detail?.pk || ''}-${alloc.serial || ''}-${alloc.item_detail?.batch || ''}`;
+      if (map.has(key)) {
+        const existing = map.get(key);
+        existing.quantity += alloc.quantity || 0;
+        existing.allocations.push(alloc);
+      } else {
+        map.set(key, {
+          ...alloc,
+          groupKey: key,
+          allocations: [alloc],
+          quantity: alloc.quantity || 0
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [unassignedAllocations]);
 
-
-  const handleAssign = (allocationId: number, shopIdStr: string) => {
+  const handleAssignGrouped = (groupKey: string, shopIdStr: string) => {
     const shopId = Number(shopIdStr);
-    const qty = assigningQuantities[allocationId];
-    if (!qty || qty <= 0) return;
+    const qtyToAssign = assigningQuantities[groupKey];
+    if (!qtyToAssign || qtyToAssign <= 0) return;
 
-    setAssigningId(allocationId);
-    api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, allocationId), {
-      shop: shopId,
-      quantity: qty
-    })
+    setAssigningId(groupKey);
+    
+    const group = groupedUnassignedAllocations.find(g => g.groupKey === groupKey);
+    if (!group) return;
+
+    let remainingQty = qtyToAssign;
+    const promises = [];
+    
+    for (const alloc of group.allocations) {
+      if (remainingQty <= 0) break;
+      const assignQty = Math.min(alloc.quantity, remainingQty);
+      
+      promises.push(
+        api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
+          shop: shopId,
+          quantity: assignQty
+        })
+      );
+      remainingQty -= assignQty;
+    }
+
+    Promise.all(promises)
       .then(() => {
         setRefreshCount((prev) => prev + 1);
-        // Clear shop select selection
         setSelectedShops((prev) => {
           const next = { ...prev };
-          delete next[allocationId];
+          delete next[groupKey];
           return next;
         });
       })
@@ -255,12 +301,22 @@ export function ShipmentDeliveryBreakdown({
     if (!shopId) return;
 
     setBulkAssigning(true);
-    const promises = unassignedAllocations.map((alloc) => {
-      const qty = assigningQuantities[alloc.pk] ?? alloc.quantity;
-      return api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
-        shop: shopId,
-        quantity: qty
-      });
+    const promises = groupedUnassignedAllocations.map((group) => {
+      const qty = assigningQuantities[group.groupKey] ?? group.quantity;
+      let remainingQty = qty;
+      const patchPromises = [];
+      for (const alloc of group.allocations) {
+        if (remainingQty <= 0) break;
+        const assignQty = Math.min(alloc.quantity, remainingQty);
+        patchPromises.push(
+          api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
+            shop: shopId,
+            quantity: assignQty
+          })
+        );
+        remainingQty -= assignQty;
+      }
+      return Promise.all(patchPromises);
     });
 
     Promise.all(promises)
@@ -298,17 +354,6 @@ export function ShipmentDeliveryBreakdown({
     return <Skeleton height={200} radius="md" animate />;
   }
 
-  // Calculate statistics
-  const totalAllocationsQty = allocations.reduce((acc, a) => acc + (a.quantity || 0), 0);
-  const assignedAllocationsQty = allocations
-    .filter((a) => !!a.shop)
-    .reduce((acc, a) => acc + (a.quantity || 0), 0);
-  const unassignedAllocations = allocations.filter((a) => !a.shop);
-  const unassignedAllocationsQty = unassignedAllocations.reduce(
-    (acc, a) => acc + (a.quantity || 0),
-    0
-  );
-  
   const progressPercent =
     totalAllocationsQty > 0
       ? Math.round((assignedAllocationsQty / totalAllocationsQty) * 100)
@@ -519,9 +564,6 @@ export function ShipmentDeliveryBreakdown({
                           <Table.Tr>
                             <Table.Th style={{ fontSize: '11px', minWidth: '130px' }}>{t`Stock Item`}</Table.Th>
                             <Table.Th style={{ fontSize: '11px', minWidth: '80px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
-                            <Table.Th style={{ fontSize: '11px', minWidth: '110px', textAlign: 'right' }}>{t`Sales Qty`}</Table.Th>
-                            <Table.Th style={{ fontSize: '11px', minWidth: '110px', textAlign: 'right' }}>{t`Return Qty`}</Table.Th>
-                            <Table.Th style={{ fontSize: '11px', minWidth: '80px', textAlign: 'right' }}>{t`Variance`}</Table.Th>
                             {!isClosed && <Table.Th style={{ minWidth: '80px' }} />}
                           </Table.Tr>
                         </Table.Thead>
@@ -561,95 +603,6 @@ export function ShipmentDeliveryBreakdown({
                                 <Badge color="indigo" variant="light" size="sm">{alloc.quantity}</Badge>
                               </Table.Td>
 
-                              {/* Sales Qty — editable */}
-                              <Table.Td style={{ fontSize: '12px', textAlign: 'right' }}>
-                                {!isClosed ? (
-                                  <Group gap={4} justify="flex-end" style={{ flexWrap: 'nowrap' }}>
-                                    <NumberInput
-                                      value={salesVal}
-                                      onChange={(val) => {
-                                        setTempSalesQtys((prev) => ({
-                                          ...prev,
-                                          [alloc.pk]: Number(val || 0)
-                                        }));
-                                      }}
-                                      min={0}
-                                      step={1}
-                                      size="xs"
-                                      style={{ width: '70px' }}
-                                    />
-                                    {tempSalesQtys[alloc.pk] !== undefined && tempSalesQtys[alloc.pk] !== Number(alloc.sales_qty || 0) && (
-                                      <ActionIcon
-                                        size="xs"
-                                        color="green"
-                                        variant="light"
-                                        loading={assigningId === alloc.pk}
-                                        onClick={() => {
-                                          handleUpdateAllocation(alloc, null, tempSalesQtys[alloc.pk]);
-                                          setTempSalesQtys((prev) => {
-                                            const next = { ...prev };
-                                            delete next[alloc.pk];
-                                            return next;
-                                          });
-                                        }}
-                                      >
-                                        <IconCheck size={14} />
-                                      </ActionIcon>
-                                    )}
-                                  </Group>
-                                ) : (
-                                  <Text fw={600} size="xs">{salesVal}</Text>
-                                )}
-                              </Table.Td>
-
-                              {/* Return Qty — editable */}
-                              <Table.Td style={{ fontSize: '12px', textAlign: 'right' }}>
-                                {!isClosed ? (
-                                  <Group gap={4} justify="flex-end" style={{ flexWrap: 'nowrap' }}>
-                                    <NumberInput
-                                      value={returnedVal}
-                                      onChange={(val) => {
-                                        setTempReturnedQtys((prev) => ({
-                                          ...prev,
-                                          [alloc.pk]: Number(val || 0)
-                                        }));
-                                      }}
-                                      min={0}
-                                      step={1}
-                                      size="xs"
-                                      style={{ width: '70px' }}
-                                    />
-                                    {tempReturnedQtys[alloc.pk] !== undefined && tempReturnedQtys[alloc.pk] !== Number(alloc.actual_returned_qty || 0) && (
-                                      <ActionIcon
-                                        size="xs"
-                                        color="green"
-                                        variant="light"
-                                        loading={assigningId === alloc.pk}
-                                        onClick={() => {
-                                          handleUpdateAllocation(alloc, tempReturnedQtys[alloc.pk], null);
-                                          setTempReturnedQtys((prev) => {
-                                            const next = { ...prev };
-                                            delete next[alloc.pk];
-                                            return next;
-                                          });
-                                        }}
-                                      >
-                                        <IconCheck size={14} />
-                                      </ActionIcon>
-                                    )}
-                                  </Group>
-                                ) : (
-                                  <Text fw={600} size="xs">{returnedVal}</Text>
-                                )}
-                              </Table.Td>
-
-                              {/* Variance */}
-                              <Table.Td style={{ fontSize: '12px', textAlign: 'right' }}>
-                                <Badge color={varianceColor} variant="light" size="sm">
-                                  {varianceStr}
-                                </Badge>
-                              </Table.Td>
-
                               {/* Unassign */}
                               {!isClosed && (
                                 <Table.Td style={{ textAlign: 'right' }}>
@@ -680,7 +633,7 @@ export function ShipmentDeliveryBreakdown({
       </SimpleGrid>
 
       {/* Unassigned Stock Items Panel */}
-      {!isClosed && unassignedAllocations.length > 0 ? (
+      {!isClosed && groupedUnassignedAllocations.length > 0 ? (
         <Card
           shadow="sm"
           padding="lg"
@@ -695,7 +648,7 @@ export function ShipmentDeliveryBreakdown({
               <IconAlertCircle size={24} style={{ color: '#f76707' }} />
               <div>
                 <Text fw={600} size="md" style={{ color: '#d9480f' }}>
-                  {t`Unassigned Stock Items`} ({unassignedAllocations.length})
+                  {t`Unassigned Stock Items`} ({groupedUnassignedAllocations.length})
                 </Text>
                 <Text size="xs" c="dimmed">
                   {t`These allocated stock items have not yet been assigned to a delivery shop.`}
@@ -746,35 +699,35 @@ export function ShipmentDeliveryBreakdown({
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {unassignedAllocations.map((alloc) => {
-                const currentShopVal = selectedShops[alloc.pk] || '';
+              {groupedUnassignedAllocations.map((group) => {
+                const currentShopVal = selectedShops[group.groupKey] || '';
                 return (
-                  <Table.Tr key={alloc.pk}>
+                  <Table.Tr key={group.groupKey}>
                     <Table.Td>
                       <Text fw={500} size="sm">
-                        {alloc.part_detail?.name || t`Unknown Stock Item`}
+                        {group.part_detail?.name || t`Unknown Stock Item`}
                       </Text>
-                      {alloc.part_detail?.IPN && (
+                      {group.part_detail?.IPN && (
                         <Text size="xs" c="dimmed">
-                          IPN: {alloc.part_detail.IPN}
+                          IPN: {group.part_detail.IPN}
                         </Text>
                       )}
                     </Table.Td>
                     <Table.Td>
-                      {alloc.serial ? (
+                      {group.serial ? (
                         <Badge size="xs" variant="outline" color="blue">
-                          #{alloc.serial}
+                          #{group.serial}
                         </Badge>
-                      ) : alloc.item_detail?.batch ? (
+                      ) : group.item_detail?.batch ? (
                         <Badge size="xs" variant="outline" color="gray">
-                          Batch: {alloc.item_detail.batch}
+                          Batch: {group.item_detail.batch}
                         </Badge>
                       ) : (
                         <Text size="xs" c="dimmed">---</Text>
                       )}
                     </Table.Td>
                     <Table.Td style={{ textAlign: 'right' }} fw={600}>
-                      {alloc.quantity}
+                      {group.quantity}
                     </Table.Td>
                     {!isClosed && shops.length > 0 && (
                       <Table.Td>
@@ -782,15 +735,15 @@ export function ShipmentDeliveryBreakdown({
                           <NumberInput
                             size="xs"
                             style={{ width: '80px' }}
-                            value={assigningQuantities[alloc.pk] ?? alloc.quantity}
+                            value={assigningQuantities[group.groupKey] ?? group.quantity}
                             onChange={(val) => {
                               setAssigningQuantities((prev) => ({
                                 ...prev,
-                                [alloc.pk]: Number(val)
+                                [group.groupKey]: Number(val)
                               }));
                             }}
                             min={0.01}
-                            max={alloc.quantity}
+                            max={group.quantity}
                             step={1}
                           />
                           {quickAssignShop ? (
@@ -798,9 +751,9 @@ export function ShipmentDeliveryBreakdown({
                               size="xs"
                               color="green"
                               leftSection={<IconCheck size={14} />}
-                              disabled={!(assigningQuantities[alloc.pk] > 0)}
-                              loading={assigningId === alloc.pk}
-                              onClick={() => handleAssign(alloc.pk, quickAssignShop)}
+                              disabled={!(assigningQuantities[group.groupKey] > 0)}
+                              loading={assigningId === group.groupKey}
+                              onClick={() => handleAssignGrouped(group.groupKey, quickAssignShop)}
                               style={{ flexGrow: 1 }}
                             >
                               {t`Assign`}
@@ -817,7 +770,7 @@ export function ShipmentDeliveryBreakdown({
                                   if (val) {
                                     setSelectedShops((prev) => ({
                                       ...prev,
-                                      [alloc.pk]: val
+                                      [group.groupKey]: val
                                     }));
                                   }
                                 }}
@@ -825,9 +778,9 @@ export function ShipmentDeliveryBreakdown({
                               <Button
                                 size="xs"
                                 color="blue"
-                                disabled={!currentShopVal || !(assigningQuantities[alloc.pk] > 0)}
-                                loading={assigningId === alloc.pk}
-                                onClick={() => handleAssign(alloc.pk, currentShopVal)}
+                                disabled={!currentShopVal || !(assigningQuantities[group.groupKey] > 0)}
+                                loading={assigningId === group.groupKey}
+                                onClick={() => handleAssignGrouped(group.groupKey, currentShopVal)}
                               >
                                 {t`Assign`}
                               </Button>
