@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { useCallback, useMemo, useState, useEffect } from 'react';
+import { modals } from '@mantine/modals';
 import { IconPrinter, IconSearch, IconCheck, IconPlus } from '@tabler/icons-react';
 import { Anchor, Badge, Modal, Table, Group, Button, TextInput, Skeleton, Stack, Text, ActionIcon, Tooltip, NumberInput, Popover } from '@mantine/core';
 
@@ -62,58 +63,65 @@ export default function ShipmentHistoryTable({
   }, [table]);
 
   const handleCompleteShipment = (record: any) => {
-    const confirmComplete = window.confirm(
-      t`Are you sure you want to complete and close shipment ${record.reference}? This will finalize all quantities and disable further editing.`
-    );
-    if (!confirmComplete) return;
+    modals.openConfirmModal({
+      title: <Text fw={700} size="lg">{t`Complete Shipment`}</Text>,
+      children: (
+        <Text size="sm">
+          {t`Are you sure you want to complete and close shipment ${record.reference}? This will finalize all quantities and disable further editing.`}
+        </Text>
+      ),
+      labels: { confirm: t`Complete`, cancel: t`Cancel` },
+      confirmProps: { color: 'teal' },
+      onConfirm: () => {
+        const performPatch = () => {
+          return api.patch(apiUrl(ApiEndpoints.sales_order_shipment_list, record.pk), {
+            metadata: {
+              ...record.metadata,
+              closed: true
+            }
+          });
+        };
 
-    const performPatch = () => {
-      return api.patch(apiUrl(ApiEndpoints.sales_order_shipment_list, record.pk), {
-        metadata: {
-          ...record.metadata,
-          closed: true
-        }
-      });
-    };
-
-    if (record.shipment_date) {
-      performPatch()
-        .then(() => {
-          table.refreshTable();
-          window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
-        })
-        .catch((err) => {
-          console.error(err);
-        });
-    } else {
-      api.post(apiUrl(ApiEndpoints.sales_order_shipment_complete, record.pk), {
-        shipment_date: dayjs().format('YYYY-MM-DD')
-      })
-        .then(() => {
-          return performPatch();
-        })
-        .then(() => {
-          table.refreshTable();
-          window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
-
-          // Refresh a second time after 1.5s to ensure the backend async completion task has settled
-          setTimeout(() => {
-            table.refreshTable();
-            window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
-          }, 1500);
-        })
-        .catch((err) => {
-          console.error(err);
+        if (record.shipment_date) {
           performPatch()
             .then(() => {
               table.refreshTable();
               window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
             })
-            .catch((patchErr) => {
-              console.error(patchErr);
+            .catch((err) => {
+              console.error(err);
             });
-        });
-    }
+        } else {
+          api.post(apiUrl(ApiEndpoints.sales_order_shipment_complete, record.pk), {
+            shipment_date: dayjs().format('YYYY-MM-DD')
+          })
+            .then(() => {
+              return performPatch();
+            })
+            .then(() => {
+              table.refreshTable();
+              window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+
+              // Refresh a second time after 1.5s to ensure the backend async completion task has settled
+              setTimeout(() => {
+                table.refreshTable();
+                window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+              }, 1500);
+            })
+            .catch((err) => {
+              console.error(err);
+              performPatch()
+                .then(() => {
+                  table.refreshTable();
+                  window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+                })
+                .catch((patchErr) => {
+                  console.error(patchErr);
+                });
+            });
+        }
+      }
+    });
   };
 
   // States for interactive inline counting and one-by-one sales adding
