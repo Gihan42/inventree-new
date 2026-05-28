@@ -1488,6 +1488,8 @@ class SalesOrderShipmentList(SalesOrderShipmentMixin, ListCreateAPI):
     filterset_class = SalesOrderShipmentFilter
     filter_backends = SEARCH_ORDER_FILTER
     ordering_fields = [
+        'id',
+        'pk',
         'reference',
         'delivery_date',
         'shipment_date',

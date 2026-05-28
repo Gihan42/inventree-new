@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { useCallback, useMemo, useState, useEffect } from 'react';
-import { IconEdit, IconPrinter, IconSearch, IconCheck, IconPlus } from '@tabler/icons-react';
+import { IconPrinter, IconSearch, IconCheck, IconPlus } from '@tabler/icons-react';
 import { Anchor, Badge, Modal, Table, Group, Button, TextInput, Skeleton, Stack, Text, ActionIcon, Tooltip, NumberInput, Popover } from '@mantine/core';
 
 import { ApiEndpoints } from '@lib/enums/ApiEndpoints';
@@ -540,7 +540,6 @@ export default function ShipmentHistoryTable({
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Sales Qty`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right', width: '140px' }}>{t`Returned Qty`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Variance`}</Table.Th>
-                  {canUpdateQty && selectedShipment?.metadata?.closed !== true && <Table.Th style={{ width: '60px' }} />}
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -639,23 +638,6 @@ export default function ShipmentHistoryTable({
                           {varianceStr}
                         </Badge>
                       </Table.Td>
-                      {canUpdateQty && selectedShipment?.metadata?.closed !== true && (
-                        <Table.Td>
-                          <ActionIcon
-                             size="xs"
-                             variant="subtle"
-                             color="blue"
-                             onClick={() => {
-                               if (group.allocations?.[0]) {
-                                 setSelectedAllocation(group.allocations[0]);
-                                 setEditModalOpen(true);
-                               }
-                             }}
-                          >
-                            <IconEdit size={14} />
-                          </ActionIcon>
-                        </Table.Td>
-                      )}
                     </Table.Tr>
                   );
                 })}
@@ -673,7 +655,8 @@ export default function ShipmentHistoryTable({
           params: {
             shipped: true,
             order_detail: true,
-            customer_detail: showOrderInfo
+            customer_detail: showOrderInfo,
+            ordering: '-id'
           },
           tableFilters: tableFilters,
           rowActions: rowActions,
