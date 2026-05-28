@@ -49,6 +49,16 @@ export default function ShipmentHistoryTable({
   const [selectedAllocation, setSelectedAllocation] = useState<any>({});
   const [editModalOpen, setEditModalOpen] = useState(false);
 
+  useEffect(() => {
+    const handleRefreshModal = () => {
+      setRefreshModalCount((prev) => prev + 1);
+    };
+    window.addEventListener('refresh-shipment-data', handleRefreshModal);
+    return () => {
+      window.removeEventListener('refresh-shipment-data', handleRefreshModal);
+    };
+  }, []);
+
   // States for interactive inline counting and one-by-one sales adding
   const [tempReturns, setTempReturns] = useState<Record<number, number>>({});
   const [saleIncrements, setSaleIncrements] = useState<Record<number, number>>({});
@@ -159,9 +169,7 @@ export default function ShipmentHistoryTable({
       if (!partId) return;
 
       const allocated = Number(alloc.quantity || 0);
-      const isClosed = selectedShipment?.metadata?.closed === true;
-      const hasExplicit = alloc.sales_qty > 0 || alloc.actual_returned_qty > 0;
-      const sales = (hasExplicit || isClosed) ? Number(alloc.sales_qty || 0) : 0;
+      const sales = alloc.shop ? allocated : 0;
       const returned = Number(alloc.actual_returned_qty || 0);
 
       if (!groups[partId]) {
@@ -317,6 +325,19 @@ export default function ShipmentHistoryTable({
         title: t`Delivery Date`,
         sortable: true,
         render: (record: any) => record.delivery_date ? formatDate(record.delivery_date) : '---'
+      },
+      {
+        accessor: 'status',
+        title: t`Status`,
+        sortable: false,
+        render: (record: any) => {
+          const isCompleted = record.metadata?.closed === true;
+          return (
+            <Badge color={isCompleted ? 'teal' : 'orange'} variant="light">
+              {isCompleted ? t`Completed` : t`Ongoing`}
+            </Badge>
+          );
+        }
       },
       {
         accessor: 'total_variance',

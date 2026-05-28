@@ -212,9 +212,7 @@ export default function SalesOrderAllocationTable({
         sortable: true,
         switchable: true,
         render: (record: any) => {
-          const isClosed = record.shipment_detail?.metadata?.closed === true;
-          const hasExplicit = record.sales_qty > 0 || record.actual_returned_qty > 0;
-          return (hasExplicit || isClosed) ? Number(record.sales_qty || 0) : 0;
+          return Number(record.quantity || 0);
         }
       },
       {
@@ -223,13 +221,9 @@ export default function SalesOrderAllocationTable({
         sortable: false,
         switchable: true,
         render: (record: any) => {
-          const isClosed = record.shipment_detail?.metadata?.closed === true;
-          const hasExplicit = record.sales_qty > 0 || record.actual_returned_qty > 0;
-          const sales = (hasExplicit || isClosed) ? Number(record.sales_qty || 0) : 0;
           const returned = Number(record.actual_returned_qty || 0);
-          const variance = (sales + returned) - Number(record.quantity || 0);
-          const varianceStr = variance > 0 ? `+${variance}` : `${variance}`;
-          const color = variance < 0 ? 'red' : variance > 0 ? 'teal' : 'gray';
+          const varianceStr = returned > 0 ? `+${returned}` : `${returned}`;
+          const color = returned > 0 ? 'teal' : 'gray';
           return (
             <Badge color={color} variant="light">
               {varianceStr}

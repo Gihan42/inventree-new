@@ -86,11 +86,13 @@ import { api } from '../../App';
 export function ShipmentDeliveryBreakdown({
   shipmentId,
   isPending,
-  isClosed = false
+  isClosed = false,
+  onAllocationsChange
 }: Readonly<{
   shipmentId: number;
   isPending: boolean;
   isClosed?: boolean;
+  onAllocationsChange?: (totalQty: number, unassignedQty: number) => void;
 }>) {
   const [shops, setShops] = useState<any[]>([]);
   const [allocations, setAllocations] = useState<any[]>([]);
@@ -233,6 +235,13 @@ export function ShipmentDeliveryBreakdown({
     0
   );
   
+  // Call the callback to synchronize quantities with parent component
+  useEffect(() => {
+    if (!loading) {
+      onAllocationsChange?.(totalAllocationsQty, unassignedAllocationsQty);
+    }
+  }, [loading, totalAllocationsQty, unassignedAllocationsQty, onAllocationsChange]);
+
   const groupedUnassignedAllocations = useMemo(() => {
     const map = new Map<string, any>();
     unassignedAllocations.forEach((alloc) => {
@@ -270,18 +279,45 @@ export function ShipmentDeliveryBreakdown({
       if (remainingQty <= 0) break;
       const assignQty = Math.min(alloc.quantity, remainingQty);
       
-      promises.push(
-        api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
-          shop: shopId,
-          quantity: assignQty
-        })
+      const existingShopAlloc = allocations.find(
+        (a) =>
+          a.shop === shopId &&
+          a.line === alloc.line &&
+          a.item === alloc.item
       );
+
+      if (existingShopAlloc) {
+        promises.push(
+          api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, existingShopAlloc.pk), {
+            quantity: Number(existingShopAlloc.quantity || 0) + assignQty
+          })
+        );
+        if (assignQty === alloc.quantity) {
+          promises.push(
+            api.delete(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk))
+          );
+        } else {
+          promises.push(
+            api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
+              quantity: alloc.quantity - assignQty
+            })
+          );
+        }
+      } else {
+        promises.push(
+          api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
+            shop: shopId,
+            quantity: assignQty
+          })
+        );
+      }
       remainingQty -= assignQty;
     }
 
     Promise.all(promises)
       .then(() => {
         setRefreshCount((prev) => prev + 1);
+        window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
         setSelectedShops((prev) => {
           const next = { ...prev };
           delete next[groupKey];
@@ -308,12 +344,39 @@ export function ShipmentDeliveryBreakdown({
       for (const alloc of group.allocations) {
         if (remainingQty <= 0) break;
         const assignQty = Math.min(alloc.quantity, remainingQty);
-        patchPromises.push(
-          api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
-            shop: shopId,
-            quantity: assignQty
-          })
+        
+        const existingShopAlloc = allocations.find(
+          (a) =>
+            a.shop === shopId &&
+            a.line === alloc.line &&
+            a.item === alloc.item
         );
+
+        if (existingShopAlloc) {
+          patchPromises.push(
+            api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, existingShopAlloc.pk), {
+              quantity: Number(existingShopAlloc.quantity || 0) + assignQty
+            })
+          );
+          if (assignQty === alloc.quantity) {
+            patchPromises.push(
+              api.delete(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk))
+            );
+          } else {
+            patchPromises.push(
+              api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
+                quantity: alloc.quantity - assignQty
+              })
+            );
+          }
+        } else {
+          patchPromises.push(
+            api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
+              shop: shopId,
+              quantity: assignQty
+            })
+          );
+        }
         remainingQty -= assignQty;
       }
       return Promise.all(patchPromises);
@@ -322,6 +385,7 @@ export function ShipmentDeliveryBreakdown({
     Promise.all(promises)
       .then(() => {
         setRefreshCount((prev) => prev + 1);
+        window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
         setQuickAssignShop(null);
       })
       .catch((err) => {
@@ -334,18 +398,51 @@ export function ShipmentDeliveryBreakdown({
 
   const handleUnassign = (allocationId: number) => {
     setAssigningId(allocationId);
-    api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, allocationId), {
-      shop: null
-    })
-      .then(() => {
-        setRefreshCount((prev) => prev + 1);
+    
+    const allocToUnassign = allocations.find(a => a.pk === allocationId);
+    if (!allocToUnassign) return;
+
+    const otherUnassigned = allocations.find(
+      (a) =>
+        a.pk !== allocationId &&
+        !a.shop &&
+        a.line === allocToUnassign.line &&
+        a.item === allocToUnassign.item
+    );
+
+    if (otherUnassigned) {
+      const newQty = Number(otherUnassigned.quantity || 0) + Number(allocToUnassign.quantity || 0);
+      api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, otherUnassigned.pk), {
+        quantity: newQty
       })
-      .catch((err) => {
-        console.error(err);
+        .then(() => {
+          return api.delete(apiUrl(ApiEndpoints.sales_order_allocation_list, allocationId));
+        })
+        .then(() => {
+          setRefreshCount((prev) => prev + 1);
+          window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+        })
+        .catch((err) => {
+          console.error(err);
+        })
+        .finally(() => {
+          setAssigningId(null);
+        });
+    } else {
+      api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, allocationId), {
+        shop: null
       })
-      .finally(() => {
-        setAssigningId(null);
-      });
+        .then(() => {
+          setRefreshCount((prev) => prev + 1);
+          window.dispatchEvent(new CustomEvent('refresh-shipment-data'));
+        })
+        .catch((err) => {
+          console.error(err);
+        })
+        .finally(() => {
+          setAssigningId(null);
+        });
+    }
   };
 
 
@@ -569,11 +666,6 @@ export function ShipmentDeliveryBreakdown({
                         </Table.Thead>
                         <Table.Tbody>
                           {assigned.map((alloc) => {
-                            const salesVal = tempSalesQtys[alloc.pk] !== undefined ? tempSalesQtys[alloc.pk] : Number(alloc.sales_qty || 0);
-                            const returnedVal = tempReturnedQtys[alloc.pk] !== undefined ? tempReturnedQtys[alloc.pk] : Number(alloc.actual_returned_qty || 0);
-                            const variance = (salesVal + returnedVal) - Number(alloc.quantity || 0);
-                            const varianceStr = variance > 0 ? `+${variance}` : `${variance}`;
-                            const varianceColor = variance < 0 ? 'red' : variance > 0 ? 'teal' : 'gray';
                             return (
                             <Table.Tr
                               key={alloc.pk}
@@ -823,6 +915,9 @@ export default function SalesOrderShipmentDetail() {
   const user = useUserState();
   const navigate = useNavigate();
 
+  const [unassignedQty, setUnassignedQty] = useState<number>(1);
+  const [totalQty, setTotalQty] = useState<number>(0);
+
   const userId = useMemo(() => user.userId(), [user]);
 
   const {
@@ -1065,6 +1160,10 @@ export default function SalesOrderShipmentDetail() {
             shipmentId={Number(id)}
             isPending={isPending}
             isClosed={shipment.metadata?.closed === true}
+            onAllocationsChange={(total, unassigned) => {
+              setTotalQty(total);
+              setUnassignedQty(unassigned);
+            }}
           />
         )
       },
@@ -1174,13 +1273,13 @@ export default function SalesOrderShipmentDetail() {
         key='ongoing'
         label={t`Ongoing`}
         color='orange'
-        visible={!isPending && shipment.metadata?.closed !== true}
+        visible={!isPending && shipment.metadata?.closed !== true && (totalQty === 0 || unassignedQty > 0)}
       />,
       <DetailsBadge
-        key='closed'
-        label={t`Closed`}
+        key='completed'
+        label={t`Completed`}
         color='teal'
-        visible={!isPending && shipment.metadata?.closed === true}
+        visible={!isPending && (shipment.metadata?.closed === true || (totalQty > 0 && unassignedQty === 0))}
       />,
       <DetailsBadge
         key='delivered'
@@ -1189,7 +1288,7 @@ export default function SalesOrderShipmentDetail() {
         visible={!!shipment.delivery_date}
       />
     ];
-  }, [isPending, isChecked, shipment.deliveryDate, shipmentQuery.isFetching]);
+  }, [isPending, isChecked, shipment.deliveryDate, shipmentQuery.isFetching, totalQty, unassignedQty]);
 
   const shipmentActions = useMemo(() => {
     const canEdit: boolean = user.hasChangePermission(
@@ -1214,6 +1313,7 @@ export default function SalesOrderShipmentDetail() {
         color='teal'
         leftSection={<IconCheck size={16} />}
         hidden={isPending || shipment.metadata?.closed === true}
+        disabled={!(totalQty > 0 && unassignedQty === 0)}
         onClick={() => {
           handleCloseShipment();
         }}
@@ -1239,7 +1339,7 @@ export default function SalesOrderShipmentDetail() {
         tooltip={t`Shipment Actions`}
         actions={[
           EditItemAction({
-            hidden: !canEdit,
+            hidden: !canEdit || shipment.metadata?.closed === true,
             onClick: editShipment.open,
             tooltip: t`Edit Shipment`
           }),
@@ -1265,7 +1365,7 @@ export default function SalesOrderShipmentDetail() {
         ]}
       />
     ];
-  }, [isChecked, isPending, user, shipment]);
+  }, [isChecked, isPending, user, shipment, totalQty, unassignedQty]);
 
   return (
     <>
@@ -1292,7 +1392,7 @@ export default function SalesOrderShipmentDetail() {
             badges={shipmentBadges}
             imageUrl={customer?.image}
             editAction={editShipment.open}
-            editEnabled={user.hasChangePermission(ModelType.salesordershipment)}
+            editEnabled={user.hasChangePermission(ModelType.salesordershipment) && shipment.metadata?.closed !== true}
             actions={shipmentActions}
           />
           <PanelGroup
