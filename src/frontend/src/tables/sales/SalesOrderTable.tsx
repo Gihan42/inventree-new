@@ -153,6 +153,8 @@ export function SalesOrderTable({
         tableState={table}
         columns={tableColumns}
         props={{
+          defaultSortColumn: 'reference',
+          defaultSortDirection: 'desc',
           params: {
             customer_detail: true,
             part: partId,

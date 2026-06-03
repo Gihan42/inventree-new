@@ -59,6 +59,7 @@ const defaultInvenTreeTableProps: InvenTreeTableProps = {
   enableSearch: true,
   enableSelection: false,
   defaultSortColumn: '',
+  defaultSortDirection: 'asc',
   barcodeActions: [],
   printingAccessor: 'pk',
   tableFilters: [],
@@ -418,7 +419,7 @@ export function InvenTreeTableInternal<T extends Record<string, any>>({
   // Data Sorting
   const [sortStatus, setSortStatus] = useState<DataTableSortStatus<T>>({
     columnAccessor: tableProps.defaultSortColumn ?? '',
-    direction: 'asc'
+    direction: tableProps.defaultSortDirection ?? 'asc'
   });
 
   /*

@@ -327,6 +327,8 @@ export default function SalesOrderShipmentTable({
         tableState={table}
         columns={tableColumns}
         props={{
+          defaultSortColumn: 'reference',
+          defaultSortDirection: 'desc',
           tableActions: tableActions,
           tableFilters: tableFilters,
           modelType: ModelType.salesordershipment,

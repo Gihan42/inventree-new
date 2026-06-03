@@ -660,6 +660,8 @@ export default function ShipmentHistoryTable({
         tableState={table}
         columns={tableColumns}
         props={{
+          defaultSortColumn: 'pk',
+          defaultSortDirection: 'desc',
           params: {
             shipped: true,
             order_detail: true,

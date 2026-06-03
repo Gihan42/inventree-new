@@ -187,6 +187,7 @@ export type RowViewProps = RowAction & RowModelProps;
 export type InvenTreeTableProps<T = any> = {
   params?: any;
   defaultSortColumn?: string;
+  defaultSortDirection?: 'asc' | 'desc';
   noRecordsText?: string;
   enableBulkDelete?: boolean;
   enableDownload?: boolean;
