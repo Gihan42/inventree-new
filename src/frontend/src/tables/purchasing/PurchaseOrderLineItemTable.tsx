@@ -318,11 +318,16 @@ export function PurchaseOrderLineItemTable({
 
   const [selectedLine, setSelectedLine] = useState<number>(0);
 
+  const selectedRecord = useMemo(() => {
+    return table.records.find((r) => r.pk === selectedLine);
+  }, [table.records, selectedLine]);
+
   const editLineItemFields = usePurchaseOrderLineItemFields({
     create: false,
     orderId: orderId,
     supplierId: supplierId,
-    currency: currency
+    currency: currency,
+    initialQuantity: selectedRecord?.quantity
   });
 
   const editLine = useEditApiFormModal({

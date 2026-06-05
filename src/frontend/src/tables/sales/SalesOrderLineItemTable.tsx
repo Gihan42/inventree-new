@@ -270,10 +270,15 @@ export default function SalesOrderLineItemTable({
     table: table
   });
 
+  const selectedRecord = useMemo(() => {
+    return table.records.find((r) => r.pk === selectedLineId);
+  }, [table.records, selectedLineId]);
+
   const editLineFields = useSalesOrderLineItemFields({
     orderId: orderId,
     customerId: customerId,
-    create: false
+    create: false,
+    initialQuantity: selectedRecord?.quantity
   });
 
   const editLine = useEditApiFormModal({

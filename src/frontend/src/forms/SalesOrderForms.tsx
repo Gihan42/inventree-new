@@ -117,18 +117,26 @@ export function useSalesOrderLineItemFields({
   customerId,
   orderId,
   create,
-  currency
+  currency,
+  initialQuantity
 }: {
   customerId?: number;
   orderId?: number;
   create?: boolean;
   currency?: string;
+  initialQuantity?: number;
 }): ApiFormFieldSet {
   const [salePrice, setSalePrice] = useState<string | undefined>(undefined);
   const [partCurrency, setPartCurrency] = useState<string>(currency ?? '');
   const [part, setPart] = useState<any>({});
-  const [quantity, setQuantity] = useState<number>(1);
+  const [quantity, setQuantity] = useState<number>(initialQuantity ?? 1);
   const [packagedQuantityInput, setPackagedQuantityInput] = useState<string>('');
+
+  useEffect(() => {
+    if (initialQuantity !== undefined) {
+      setQuantity(initialQuantity);
+    }
+  }, [initialQuantity]);
 
   const calculatePackagedQuantity = (
     value: string,

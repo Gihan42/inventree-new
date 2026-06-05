@@ -160,12 +160,6 @@ export default function SalesOrderShipmentTable({
         title: t`Items`
       },
       {
-        accessor: 'return_orders_count',
-        sortable: true,
-        switchable: true,
-        title: t`Returns`
-      },
-      {
         accessor: 'checked',
         title: t`Checked`,
         switchable: true,
@@ -178,13 +172,6 @@ export default function SalesOrderShipmentTable({
         switchable: true,
         sortable: false,
         render: (record: any) => <YesNoButton value={!!record.shipment_date} />
-      },
-      {
-        accessor: 'delivered',
-        title: t`Delivered`,
-        switchable: true,
-        sortable: false,
-        render: (record: any) => <YesNoButton value={!!record.delivery_date} />
       },
       DateColumn({
         accessor: 'shipment_date',

@@ -67,12 +67,14 @@ export function usePurchaseOrderLineItemFields({
   supplierId,
   orderId,
   currency,
-  create
+  create,
+  initialQuantity
 }: {
   supplierId?: number;
   orderId?: number;
   currency?: string;
   create?: boolean;
+  initialQuantity?: number;
 }) {
   const globalSettings = useGlobalSettingsState();
 
@@ -83,8 +85,14 @@ export function usePurchaseOrderLineItemFields({
 
   const [autoPricing, setAutoPricing] = useState(false);
 
-  const [quantity, setQuantity] = useState<number>(1);
+  const [quantity, setQuantity] = useState<number>(initialQuantity ?? 1);
   const [quantityClamped, setQuantityClamped] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (initialQuantity !== undefined) {
+      setQuantity(initialQuantity);
+    }
+  }, [initialQuantity]);
 
   // Internal part information
   const [part, setPart] = useState<any>({});
