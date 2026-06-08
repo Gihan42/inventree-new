@@ -772,7 +772,9 @@ class PurchaseOrderLineItemSerializer(
         return math.floor(obj.quantity / obj.part.part.packaging)
 
     def get_bottle_quantity(self, obj):
-        return obj.quantity
+        if not obj.part or not obj.part.part or getattr(obj.part.part, 'packaging', 1) <= 1:
+            return obj.quantity
+        return obj.quantity % obj.part.part.packaging
 
     def validate(self, data):
         """Custom validation for the serializer.
@@ -1384,7 +1386,9 @@ class SalesOrderLineItemSerializer(
         return math.floor(obj.quantity / obj.part.packaging)
 
     def get_bottle_quantity(self, obj):
-        return obj.quantity
+        if not obj.part or getattr(obj.part, 'packaging', 1) <= 1:
+            return obj.quantity
+        return obj.quantity % obj.part.packaging
 
 
 class ShipmentShopSerializer(InvenTreeModelSerializer):

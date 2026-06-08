@@ -676,7 +676,9 @@ class StockItemSerializer(
         return math.floor(obj.quantity / obj.part.packaging)
 
     def get_bottle_quantity(self, obj):
-        return obj.quantity
+        if not obj.part or getattr(obj.part, 'packaging', 1) <= 1:
+            return obj.quantity
+        return obj.quantity % obj.part.packaging
 
     purchase_price = InvenTree.serializers.InvenTreeMoneySerializer(
         label=_('Purchase Price'),

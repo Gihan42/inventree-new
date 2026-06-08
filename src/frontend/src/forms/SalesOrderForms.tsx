@@ -132,33 +132,32 @@ export function useSalesOrderLineItemFields({
   const [quantity, setQuantity] = useState<number>(initialQuantity ?? 1);
   const [packagedQuantityInput, setPackagedQuantityInput] = useState<string>('');
 
+  // Helper: compute cases/bottles string from a total quantity
+  const computeCasesBottles = (qty: number | null, pkg: number): string => {
+    if (!qty || qty <= 0) return '';
+    if (pkg <= 1) return `${qty}`;
+    const cases = Math.floor(qty / pkg);
+    const bottles = qty % pkg;
+    return `${cases}/${bottles}`;
+  };
+
+  // Update Cases/Bottles when part changes
+  useEffect(() => {
+    const pkg = part?.packaging ?? part?.part_detail?.packaging ?? 1;
+    if (quantity !== null && quantity !== undefined) {
+      setPackagedQuantityInput(computeCasesBottles(quantity, pkg));
+    } else {
+      setPackagedQuantityInput('');
+    }
+  }, [part]);
+
   useEffect(() => {
     if (initialQuantity !== undefined) {
       setQuantity(initialQuantity);
+      const pkg = part?.packaging ?? part?.part_detail?.packaging ?? 1;
+      setPackagedQuantityInput(computeCasesBottles(initialQuantity, pkg));
     }
-  }, [initialQuantity]);
-
-  const calculatePackagedQuantity = (
-    value: string,
-    packagingValue?: number
-  ): number => {
-    const valStr = (value ?? '').toString().trim();
-    if (!valStr) {
-      return 0;
-    }
-
-    const packaging = packagingValue && packagingValue > 0 ? packagingValue : 1;
-
-    if (valStr.includes('.')) {
-      const [casePart, bottlePart] = valStr.split('.');
-      const cases = parseInt(casePart) || 0;
-      const bottles = parseInt(bottlePart) || 0;
-      return cases * packaging + bottles;
-    }
-
-    const cases = parseInt(valStr) || 0;
-    return cases * packaging;
-  };
+  }, [initialQuantity, part]);
 
   // Update suggested sale price when part, quantity, or part currency changes
   useEffect(() => {
@@ -209,13 +208,22 @@ export function useSalesOrderLineItemFields({
         onValueChange: (_: any, record?: any) => {
           setPart(record);
 
-          if (!packagedQuantityInput) {
-            return;
+          const pkg = record?.packaging ?? record?.part_detail?.packaging ?? 1;
+          if (packagedQuantityInput) {
+            let total = 0;
+            if (packagedQuantityInput.includes('/')) {
+              const [casePart, bottlePart] = packagedQuantityInput.split('/');
+              const cases = parseInt(casePart) || 0;
+              const bottles = parseInt(bottlePart) || 0;
+              total = cases * pkg + bottles;
+            } else {
+              const cases = parseInt(packagedQuantityInput) || 0;
+              total = cases * pkg;
+            }
+            setQuantity(total);
+          } else {
+            setPackagedQuantityInput(computeCasesBottles(quantity, pkg));
           }
-
-          const packaging =
-            record?.packaging ?? record?.part_detail?.packaging ?? 1;
-          setQuantity(calculatePackagedQuantity(packagedQuantityInput, packaging));
         }
       },
       line: {},
@@ -224,20 +232,40 @@ export function useSalesOrderLineItemFields({
         exclude: true,
         field_type: 'string',
         label: t`Cases & Bottles`,
-        description: t`Enter whole cases (e.g. 4) or Cases.Bottles (e.g. 4.5 = 4 cases, 5 bottles)`,
+        value: packagedQuantityInput,
+        description: (part?.packaging ?? part?.part_detail?.packaging ?? 1) > 1
+          ? t`Enter cases and bottles separated by / (e.g. 4/5 = 4 cases + 5 bottles)`
+          : t`Enter quantity`,
+        placeholder: (part?.packaging ?? part?.part_detail?.packaging ?? 1) > 1 ? t`e.g. 4/5` : t`e.g. 10`,
         onValueChange: (value) => {
           const valStr = (value ?? '').toString().trim();
           setPackagedQuantityInput(valStr);
-          if (!valStr) return;
+          if (!valStr) {
+            setQuantity(0);
+            return;
+          }
 
-          const packaging = part?.packaging ?? part?.part_detail?.packaging ?? 1;
-          setQuantity(calculatePackagedQuantity(valStr, packaging));
+          const pkg = part?.packaging ?? part?.part_detail?.packaging ?? 1;
+          let total = 0;
+          if (valStr.includes('/')) {
+            const [casePart, bottlePart] = valStr.split('/');
+            const cases = parseInt(casePart) || 0;
+            const bottles = parseInt(bottlePart) || 0;
+            total = cases * pkg + bottles;
+          } else {
+            const cases = parseInt(valStr) || 0;
+            total = cases * pkg;
+          }
+          setQuantity(total);
         }
       },
       quantity: {
         value: quantity,
         onValueChange: (value) => {
-          setQuantity(Number(value));
+          const newQty = value !== null && value !== undefined ? Number(value) : 0;
+          setQuantity(newQty);
+          const pkg = part?.packaging ?? part?.part_detail?.packaging ?? 1;
+          setPackagedQuantityInput(computeCasesBottles(newQty, pkg));
         }
       },
       sale_price: {
