@@ -591,6 +591,21 @@ function LineItemFormRow({
   const [barcodeInput, setBarcodeInput] = useState<any>('');
   const [barcode, setBarcode] = useState<string | undefined>(undefined);
 
+  const pkg = record.part_detail?.packaging || 1;
+
+  // Helper: compute cases/bottles string from a total quantity
+  const computeCasesBottles = (qty: number | null, pkg: number): string => {
+    if (!qty || qty <= 0) return '';
+    if (pkg <= 1) return `${qty}`;
+    const cases = Math.floor(qty / pkg);
+    const bottles = qty % pkg;
+    return `${cases}/${bottles}`;
+  };
+
+  const [casesBottlesValue, setCasesBottlesValue] = useState<string>(() => {
+    return computeCasesBottles(props.item.quantity, pkg);
+  });
+
   // Change form value when state is altered
   useEffect(() => {
     props.changeFn(props.idx, 'barcode', barcode);
@@ -711,17 +726,65 @@ function LineItemFormRow({
             progressLabel
           />
         </Table.Td>
-        <Table.Td style={{ whiteSpace: 'nowrap' }}>
+        <Table.Td style={{ whiteSpace: 'nowrap', width: '150px' }}>
+          <StandaloneField
+            fieldName='packaged_quantity'
+            fieldDefinition={{
+              field_type: 'string',
+              value: casesBottlesValue,
+              disabled: pkg <= 1,
+              onValueChange: (value) => {
+                const valStr = (value ?? '').toString().trim();
+                setCasesBottlesValue(valStr);
+
+                if (!valStr) {
+                  props.changeFn(props.idx, 'quantity', 0);
+                  serialNumberGenerator.update({ quantity: 0 });
+                  return;
+                }
+
+                let total = 0;
+                if (valStr.includes('/')) {
+                  const [casePart, bottlePart] = valStr.split('/');
+                  const cases = parseInt(casePart) || 0;
+                  const bottles = parseInt(bottlePart) || 0;
+                  total = cases * pkg + bottles;
+                } else {
+                  const cases = parseInt(valStr) || 0;
+                  total = cases * pkg;
+                }
+
+                const maxAllowed = record.quantity - record.received;
+                if (total > maxAllowed) {
+                  total = maxAllowed;
+                  setCasesBottlesValue(computeCasesBottles(total, pkg));
+                }
+
+                props.changeFn(props.idx, 'quantity', total);
+                serialNumberGenerator.update({ quantity: total });
+              }
+            }}
+          />
+        </Table.Td>
+        <Table.Td style={{ whiteSpace: 'nowrap', width: '120px' }}>
           <StandaloneField
             fieldName='quantity'
             fieldDefinition={{
               field_type: 'number',
               value: props.item.quantity,
-              onValueChange: (value) => {
-                props.changeFn(props.idx, 'quantity', value);
-                serialNumberGenerator.update({ quantity: value });
+              min: 0,
+              max: record.quantity - record.received,
+              onValueChange: (value: any) => {
+                let qtyVal = value !== null && value !== undefined ? Number(value) : 0;
+                const maxAllowed = record.quantity - record.received;
+                if (qtyVal > maxAllowed) {
+                  qtyVal = maxAllowed;
+                }
+                props.changeFn(props.idx, 'quantity', qtyVal);
+                serialNumberGenerator.update({ quantity: qtyVal });
+                setCasesBottlesValue(computeCasesBottles(qtyVal, pkg));
               }
-            }}
+            } as any}
             error={props.rowErrors?.quantity?.message}
           />
         </Table.Td>
@@ -1048,7 +1111,8 @@ export function useReceiveLineItems(props: LineItemsForm) {
           { title: t`Stock Item`, style: { minWidth: '200px' } },
           { title: t`SKU`, style: { minWidth: '200px' } },
           { title: t`Received`, style: { minWidth: '200px' } },
-          { title: t`Quantity`, style: { width: '200px' } },
+          { title: t`Cases & Bottles`, style: { width: '150px' } },
+          { title: t`Quantity`, style: { width: '120px' } },
           { title: t`Actions` },
           { title: '', style: { width: '50px' } }
         ]

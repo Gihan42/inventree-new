@@ -94,6 +94,27 @@ export function useStockFields({
 
   const [expiryDate, setExpiryDate] = useState<string | null>(null);
   const [quantity, setQuantity] = useState<number | null>(null);
+  const [casesBottlesValue, setCasesBottlesValue] = useState<string>('');
+
+  // Helper: compute cases/bottles string from a total quantity
+  const computeCasesBottles = (qty: number | null, pkg: number): string => {
+    if (!qty || qty <= 0) return '';
+    if (pkg <= 1) return `${qty}`;
+    const cases = Math.floor(qty / pkg);
+    const bottles = qty % pkg;
+    return `${cases}/${bottles}`;
+  };
+
+  // Update Cases/Bottles when partInstance changes
+  useEffect(() => {
+    const pkg = partInstance?.packaging || 1;
+    if (quantity !== null && quantity !== undefined) {
+      setCasesBottlesValue(computeCasesBottles(quantity, pkg));
+    } else {
+      setCasesBottlesValue('');
+    }
+  }, [partInstance]);
+
   const [purchasePrice, setPurchasePrice] = useState<number | null>(null);
   const [purchasePriceCurrency, setPurchasePriceCurrency] = useState<
     string | null
@@ -165,8 +186,10 @@ export function useStockFields({
             part: value
           });
 
-          // Clear the 'supplier_part' field if the part is changed
-          setSupplierPart(null);
+          // Clear the 'supplier_part' field if the part is changed manually
+          if (value !== partInstance.pk) {
+            setSupplierPart(null);
+          }
 
           // Adjust the 'expiry date' for the stock item
           const expiry_days = record?.default_expiry ?? 0;
@@ -183,8 +206,25 @@ export function useStockFields({
         hidden: partInstance?.purchaseable == false,
         disabled: !!supplierPartId,
         value: supplierPart,
-        onValueChange: (value) => {
+        onValueChange: (value, record) => {
           setSupplierPart(value);
+          if (!value) {
+            setPartInstance({});
+            return;
+          }
+          if (record && record.part_detail) {
+            setPartInstance(record.part_detail);
+          } else {
+            api.get(apiUrl(ApiEndpoints.supplier_part_list, value), {
+              params: { part_detail: true }
+            }).then((response) => {
+              if (response.data && response.data.part_detail) {
+                setPartInstance(response.data.part_detail);
+              }
+            }).catch((err) => {
+              console.error('Error fetching supplier part detail:', err);
+            });
+          }
         },
         filters: {
           part_detail: true,
@@ -218,20 +258,40 @@ export function useStockFields({
         exclude: true,
         field_type: 'string',
         label: t`Cases & Bottles`,
-        description: t`Enter as Cases.Bottles (e.g. 4.5) or Cases (e.g. 10)`,
+        value: casesBottlesValue,
+        description: partInstance?.packaging > 1
+          ? t`Enter cases and bottles separated by / (e.g. 6/7 = 6 cases + 7 bottles)`
+          : t`Enter quantity`,
+        placeholder: partInstance?.packaging > 1 ? t`e.g. 6/7` : t`e.g. 10`,
         onValueChange: (value) => {
-          let cases = 0;
-          let bottles = 0;
-          const valStr = value?.toString() || '';
-          if (valStr.includes('.')) {
-            const parts = valStr.split('.');
-            cases = parseInt(parts[0]) || 0;
-            bottles = parseInt(parts[1]) || 0;
-          } else {
-            cases = parseInt(valStr) || 0;
+          const valStr = (value ?? '').toString().trim();
+
+          // Always store the raw typed value so the user can finish typing
+          // multi-digit case numbers without the field reformatting under them.
+          setCasesBottlesValue(valStr);
+
+          if (!valStr) {
+            setQuantity(null);
+            batchGenerator.update({ quantity: null });
+            return;
           }
-          const packaging = partInstance?.packaging || 1;
-          const total = cases * packaging + bottles;
+
+          const pkg = partInstance?.packaging || 1;
+          let total = 0;
+
+          if (valStr.includes('/')) {
+            const [casePart, bottlePart] = valStr.split('/');
+            const cases = parseInt(casePart) || 0;
+            const bottles = parseInt(bottlePart) || 0;
+
+            // Auto-normalize total (excess bottles roll into cases),
+            // but do NOT rewrite the display here — let the user finish typing.
+            total = cases * pkg + bottles;
+          } else {
+            const cases = parseInt(valStr) || 0;
+            total = cases * pkg;
+          }
+
           setQuantity(total);
           batchGenerator.update({ quantity: total });
         }
@@ -241,8 +301,12 @@ export function useStockFields({
         description: t`Enter initial quantity for this stock item`,
         value: quantity,
         onValueChange: (value) => {
-          batchGenerator.update({ quantity: value });
-          setQuantity(value);
+          const newQty = value !== null && value !== undefined ? Number(value) : 0;
+          batchGenerator.update({ quantity: newQty });
+          setQuantity(newQty);
+          // Reverse-sync: update Cases/Bottles field from new quantity
+          const pkg = partInstance?.packaging || 1;
+          setCasesBottlesValue(computeCasesBottles(newQty, pkg));
         }
       },
       serial_numbers: {
@@ -330,7 +394,8 @@ export function useStockFields({
     purchasePriceCurrency,
     serialGenerator.result,
     batchGenerator.result,
-    create
+    quantity,
+    casesBottlesValue
   ]);
 }
 
