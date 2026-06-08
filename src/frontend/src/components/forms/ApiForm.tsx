@@ -290,6 +290,12 @@ export function ApiForm({
     }
   });
 
+  const hasAppliedFetchedData = useRef(false);
+
+  useEffect(() => {
+    hasAppliedFetchedData.current = false;
+  }, [initialDataQuery.data]);
+
   useEffect(() => {
     const _fields: any = props.fields || {};
     const _initialData: any = props.initialData || {};
@@ -306,10 +312,14 @@ export function ApiForm({
         _fields[k].value = _initialData[k];
       }
 
-      // Ensure fetched data overrides also
-      if (_fetchedData && k in _fetchedData) {
+      // Ensure fetched data overrides also (only apply once upon initial fetch)
+      if (!hasAppliedFetchedData.current && _fetchedData && k in _fetchedData) {
         _fields[k].value = _fetchedData[k];
       }
+    }
+
+    if (_fetchedData && Object.keys(_fetchedData).length > 0) {
+      hasAppliedFetchedData.current = true;
     }
 
     setFields(_fields);

@@ -124,3 +124,5 @@ InvenTree/web/static
 config/config.yaml
 
 .venv
+.env
+*.env

@@ -67,12 +67,14 @@ export function usePurchaseOrderLineItemFields({
   supplierId,
   orderId,
   currency,
-  create
+  create,
+  initialQuantity
 }: {
   supplierId?: number;
   orderId?: number;
   currency?: string;
   create?: boolean;
+  initialQuantity?: number;
 }) {
   const globalSettings = useGlobalSettingsState();
 
@@ -83,13 +85,21 @@ export function usePurchaseOrderLineItemFields({
 
   const [autoPricing, setAutoPricing] = useState(false);
 
-  const [quantity, setQuantity] = useState<number>(1);
+  const [quantity, setQuantity] = useState<number>(initialQuantity ?? 1);
   const [quantityClamped, setQuantityClamped] = useState<boolean>(false);
 
+<<<<<<< HEAD
   // Displayed value for the Cases/Bottles field (e.g. "6/7")
   const [casesBottlesValue, setCasesBottlesValue] = useState<string>('');
   // Validation error for the Cases/Bottles field
   const [casesBottlesError, setCasesBottlesError] = useState<string | undefined>(undefined);
+=======
+  useEffect(() => {
+    if (initialQuantity !== undefined) {
+      setQuantity(initialQuantity);
+    }
+  }, [initialQuantity]);
+>>>>>>> 47a0cf910429be53d7e641cb05471b9143632e3e
 
   // Internal part information
   const [part, setPart] = useState<any>({});
