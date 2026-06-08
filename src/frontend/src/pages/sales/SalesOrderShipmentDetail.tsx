@@ -14,6 +14,7 @@ import {
   Center,
   Table,
   Select,
+  TextInput,
   Button,
   Modal,
   NumberInput,
@@ -82,6 +83,15 @@ import ShipmentShopTable from '../../tables/sales/ShipmentShopTable';
 import ShipmentHistoryTable from '../../tables/sales/ShipmentHistoryTable';
 import { api } from '../../App';
 
+const formatCasesBottles = (qty: number, pkg: number) => {
+  if (pkg <= 1) return `${qty}`;
+  const sign = qty < 0 ? '-' : '';
+  const absQty = Math.abs(qty);
+  const cases = Math.floor(absQty / pkg);
+  const bottles = absQty % pkg;
+  return `${sign}${cases}/${bottles}`;
+};
+
 export function ShipmentDeliveryBreakdown({
   shipmentId,
   isPending,
@@ -104,6 +114,7 @@ export function ShipmentDeliveryBreakdown({
 
   // assigningQuantities handles the split quantity NumberInput in the unassigned list
   const [assigningQuantities, setAssigningQuantities] = useState<Record<string, number>>({});
+  const [assigningCasesBottles, setAssigningCasesBottles] = useState<Record<string, string>>({});
 
 
 
@@ -786,7 +797,7 @@ export function ShipmentDeliveryBreakdown({
                 <Table.Th style={{ fontSize: '12px' }}>{t`Serial/Batch`}</Table.Th>
                 <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
                 {!isClosed && shops.length > 0 && (
-                  <Table.Th style={{ fontSize: '12px', width: '380px' }}>
+                  <Table.Th style={{ fontSize: '12px', width: '450px' }}>
                     {quickAssignShop 
                       ? `${t`Assign to`} ${shops.find((s) => s.pk.toString() === quickAssignShop)?.name}` 
                       : t`Assign to Shop`
@@ -798,6 +809,67 @@ export function ShipmentDeliveryBreakdown({
             <Table.Tbody>
               {groupedUnassignedAllocations.map((group) => {
                 const currentShopVal = selectedShops[group.groupKey] || '';
+                const pkg = group.part_detail?.packaging || 1;
+                const currentQty = assigningQuantities[group.groupKey] ?? group.quantity;
+                const currentCasesBottles = assigningCasesBottles[group.groupKey] !== undefined
+                  ? assigningCasesBottles[group.groupKey]
+                  : formatCasesBottles(group.quantity, pkg);
+
+                const handleCasesBottlesChange = (val: string) => {
+                  setAssigningCasesBottles((prev) => ({
+                    ...prev,
+                    [group.groupKey]: val
+                  }));
+
+                  const valStr = val.trim();
+                  if (!valStr) {
+                    setAssigningQuantities((prev) => ({
+                      ...prev,
+                      [group.groupKey]: 0
+                    }));
+                    return;
+                  }
+
+                  let total = 0;
+                  if (valStr.includes('/')) {
+                    const [casePart, bottlePart] = valStr.split('/');
+                    const cases = parseInt(casePart) || 0;
+                    const bottles = parseInt(bottlePart) || 0;
+                    total = cases * pkg + bottles;
+                  } else {
+                    const cases = parseInt(valStr) || 0;
+                    total = cases * pkg;
+                  }
+
+                  if (total > group.quantity) {
+                    total = group.quantity;
+                    setAssigningCasesBottles((prev) => ({
+                      ...prev,
+                      [group.groupKey]: formatCasesBottles(total, pkg)
+                    }));
+                  }
+
+                  setAssigningQuantities((prev) => ({
+                    ...prev,
+                    [group.groupKey]: total
+                  }));
+                };
+
+                const handleQuantityChange = (val: number | string) => {
+                  let qtyVal = Number(val || 0);
+                  if (qtyVal > group.quantity) {
+                    qtyVal = group.quantity;
+                  }
+                  setAssigningQuantities((prev) => ({
+                    ...prev,
+                    [group.groupKey]: qtyVal
+                  }));
+                  setAssigningCasesBottles((prev) => ({
+                    ...prev,
+                    [group.groupKey]: formatCasesBottles(qtyVal, pkg)
+                  }));
+                };
+
                 return (
                   <Table.Tr key={group.groupKey}>
                     <Table.Td>
@@ -829,17 +901,20 @@ export function ShipmentDeliveryBreakdown({
                     {!isClosed && shops.length > 0 && (
                       <Table.Td>
                         <Group gap="xs" style={{ flexWrap: 'nowrap' }}>
+                          <TextInput
+                            value={currentCasesBottles}
+                            onChange={(e) => handleCasesBottlesChange(e.currentTarget.value)}
+                            placeholder={pkg > 1 ? t`Cases/Bottles` : t`Qty`}
+                            disabled={pkg <= 1}
+                            size="xs"
+                            style={{ width: '100px' }}
+                          />
                           <NumberInput
                             size="xs"
-                            style={{ width: '80px' }}
-                            value={assigningQuantities[group.groupKey] ?? group.quantity}
-                            onChange={(val) => {
-                              setAssigningQuantities((prev) => ({
-                                ...prev,
-                                [group.groupKey]: Number(val)
-                              }));
-                            }}
-                            min={0.01}
+                            style={{ width: '70px' }}
+                            value={currentQty}
+                            onChange={handleQuantityChange}
+                            min={0}
                             max={group.quantity}
                             step={1}
                           />
@@ -848,7 +923,7 @@ export function ShipmentDeliveryBreakdown({
                               size="xs"
                               color="green"
                               leftSection={<IconCheck size={14} />}
-                              disabled={!(assigningQuantities[group.groupKey] > 0)}
+                              disabled={!(currentQty > 0)}
                               loading={assigningId === group.groupKey}
                               onClick={() => handleAssignGrouped(group.groupKey, quickAssignShop)}
                               style={{ flexGrow: 1 }}
@@ -875,7 +950,7 @@ export function ShipmentDeliveryBreakdown({
                               <Button
                                 size="xs"
                                 color="blue"
-                                disabled={!currentShopVal || !(assigningQuantities[group.groupKey] > 0)}
+                                disabled={!currentShopVal || !(currentQty > 0)}
                                 loading={assigningId === group.groupKey}
                                 onClick={() => handleAssignGrouped(group.groupKey, currentShopVal)}
                               >
