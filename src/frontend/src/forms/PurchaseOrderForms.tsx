@@ -86,6 +86,11 @@ export function usePurchaseOrderLineItemFields({
   const [quantity, setQuantity] = useState<number>(1);
   const [quantityClamped, setQuantityClamped] = useState<boolean>(false);
 
+  // Displayed value for the Cases/Bottles field (e.g. "6/7")
+  const [casesBottlesValue, setCasesBottlesValue] = useState<string>('');
+  // Validation error for the Cases/Bottles field
+  const [casesBottlesError, setCasesBottlesError] = useState<string | undefined>(undefined);
+
   // Internal part information
   const [part, setPart] = useState<any>({});
   const [priceBreaks, setPriceBreaks] = useState<any[]>([]);
@@ -110,6 +115,15 @@ export function usePurchaseOrderLineItemFields({
     }
     setQuantityClamped(false);
     return qty;
+  };
+
+  // Helper: compute cases/bottles string from a total quantity
+  const computeCasesBottles = (qty: number, pkg: number): string => {
+    if (!qty || qty <= 0) return '';
+    if (pkg <= 1) return `${qty}`;
+    const cases = Math.floor(qty / pkg);
+    const bottles = qty % pkg;
+    return `${cases}/${bottles}`;
   };
 
   // Update suggested purchase price when part, quantity, or price breaks change
@@ -206,28 +220,42 @@ export function usePurchaseOrderLineItemFields({
       packaged_quantity: {
         exclude: true,
         field_type: 'string',
-        label: t`Cases & Bottles`,
-        description: isAlreadyOverMax
-          ? <Text c='orange' size='xs' style={{ fontWeight: 600 }}>{t`Warning: Stock already at/over maximum (${currentStock}/${maxStock}). Suggested order qty: 0.`}</Text>
-          : quantityClamped
-            ? <Text c='orange' size='xs' style={{ fontWeight: 600 }}>{t`Warning: Exceeds suggested maximum order qty: ${suggestedOrderCases ?? 0} case(s) + ${suggestedOrderBottles ?? 0} bottle(s) = ${maxAllowedToOrder} bottles (stock: ${currentStock}/${maxStock})`}</Text>
-            : maxStock > 0 && maxAllowedToOrder !== Infinity
-              ? packaging > 1
-                ? t`Suggested max to order: ${suggestedOrderCases ?? 0} case(s) + ${suggestedOrderBottles ?? 0} bottle(s) = ${maxAllowedToOrder} bottles (stock: ${currentStock}/${maxStock})`
-                : t`Suggested max to order: ${maxAllowedToOrder} units (stock: ${currentStock}/${maxStock})`
-              : t`Enter whole cases (e.g. 4) or Cases.Bottles (e.g. 4.5 = 4 cases, 5 bottles)`,
+        label: t`Cases / Bottles`,
+        value: casesBottlesValue,
+        error: casesBottlesError,
+        description: casesBottlesError
+          ? undefined
+          : isAlreadyOverMax
+            ? <Text c='orange' size='xs' style={{ fontWeight: 600 }}>{t`Warning: Stock already at/over maximum (${currentStock}/${maxStock}). Suggested order qty: 0.`}</Text>
+            : quantityClamped
+              ? <Text c='orange' size='xs' style={{ fontWeight: 600 }}>{t`Warning: Exceeds suggested maximum order qty: ${suggestedOrderCases ?? 0} case(s) + ${suggestedOrderBottles ?? 0} bottle(s) = ${maxAllowedToOrder} bottles (stock: ${currentStock}/${maxStock})`}</Text>
+              : maxStock > 0 && maxAllowedToOrder !== Infinity
+                ? packaging > 1
+                  ? t`Suggested max to order: ${suggestedOrderCases ?? 0} case(s) + ${suggestedOrderBottles ?? 0} bottle(s) = ${maxAllowedToOrder} bottles (stock: ${currentStock}/${maxStock})`
+                  : t`Suggested max to order: ${maxAllowedToOrder} units (stock: ${currentStock}/${maxStock})`
+                : packaging > 1
+                  ? t`Enter cases and bottles separated by / (e.g. 6/7 = 6 cases + 7 bottles)`
+                  : t`Enter quantity`,
+        placeholder: packaging > 1 ? t`e.g. 6/7` : t`e.g. 10`,
         disabled: false,
         onValueChange: (value) => {
           const valStr = (value ?? '').toString().trim();
-          if (!valStr) return;
+          setCasesBottlesError(undefined);
+
+          if (!valStr) {
+            setCasesBottlesValue(valStr);
+            return;
+          }
 
           const pkg = part?.packaging || 1;
           let total = 0;
 
-          if (valStr.includes('.')) {
-            const [casePart, bottlePart] = valStr.split('.');
+          if (valStr.includes('/')) {
+            const [casePart, bottlePart] = valStr.split('/');
             const cases = parseInt(casePart) || 0;
             const bottles = parseInt(bottlePart) || 0;
+
+            // Auto-normalize: roll excess bottles into additional cases
             total = cases * pkg + bottles;
           } else {
             const cases = parseInt(valStr) || 0;
@@ -236,6 +264,8 @@ export function usePurchaseOrderLineItemFields({
 
           const clamped = clampToMax(total);
           setQuantity(clamped);
+          // Normalize and reflect the canonical Cases/Bottles back into the field
+          setCasesBottlesValue(computeCasesBottles(clamped, pkg));
         }
       },
       quantity: {
@@ -249,8 +279,13 @@ export function usePurchaseOrderLineItemFields({
               ? t`Suggested max to order: ${maxAllowedToOrder} units (stock: ${currentStock}/${maxStock})`
               : undefined,
         onValueChange: (value) => {
-          const clamped = clampToMax(Number(value));
+          const newQty = Number(value);
+          const clamped = clampToMax(newQty);
           setQuantity(clamped);
+          // Reverse-sync: update Cases/Bottles field from new quantity
+          const pkg = part?.packaging || 1;
+          setCasesBottlesValue(computeCasesBottles(clamped, pkg));
+          setCasesBottlesError(undefined);
         }
       },
       purchase_price: {
@@ -320,7 +355,9 @@ export function usePurchaseOrderLineItemFields({
     suggestedOrderCases,
     suggestedOrderBottles,
     currentStock,
-    maxStock
+    maxStock,
+    casesBottlesValue,
+    casesBottlesError
   ]);
 
   return fields;
