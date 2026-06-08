@@ -250,10 +250,11 @@ export function usePurchaseOrderLineItemFields({
           const valStr = (value ?? '').toString().trim();
           setCasesBottlesError(undefined);
 
-          if (!valStr) {
-            setCasesBottlesValue(valStr);
-            return;
-          }
+          // Always store the raw typed value so the user can finish typing
+          // multi-digit case numbers without the field reformatting under them.
+          setCasesBottlesValue(valStr);
+
+          if (!valStr) return;
 
           const pkg = part?.packaging || 1;
           let total = 0;
@@ -263,7 +264,8 @@ export function usePurchaseOrderLineItemFields({
             const cases = parseInt(casePart) || 0;
             const bottles = parseInt(bottlePart) || 0;
 
-            // Auto-normalize: roll excess bottles into additional cases
+            // Auto-normalize total (excess bottles roll into cases),
+            // but do NOT rewrite the display here — let the user finish typing.
             total = cases * pkg + bottles;
           } else {
             const cases = parseInt(valStr) || 0;
@@ -272,8 +274,8 @@ export function usePurchaseOrderLineItemFields({
 
           const clamped = clampToMax(total);
           setQuantity(clamped);
-          // Normalize and reflect the canonical Cases/Bottles back into the field
-          setCasesBottlesValue(computeCasesBottles(clamped, pkg));
+          // Display normalization is intentionally omitted here.
+          // It only runs when the Qty field drives the reverse-sync.
         }
       },
       quantity: {
