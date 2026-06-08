@@ -766,15 +766,63 @@ class PurchaseOrderLineItemSerializer(
     bottle_quantity = serializers.SerializerMethodField()
 
     def get_case_quantity(self, obj):
-        if not obj.part or not obj.part.part or getattr(obj.part.part, 'packaging', 1) <= 1:
+        if isinstance(obj, dict):
+            part = obj.get('part', None)
+            quantity = obj.get('quantity', 0)
+        else:
+            part = getattr(obj, 'part', None)
+            quantity = getattr(obj, 'quantity', 0)
+
+        if not part:
             return 0
+
+        if isinstance(part, dict):
+            inner_part = part.get('part', None)
+        else:
+            inner_part = getattr(part, 'part', None)
+
+        if not inner_part:
+            return 0
+
+        if isinstance(inner_part, dict):
+            packaging = inner_part.get('packaging', 1)
+        else:
+            packaging = getattr(inner_part, 'packaging', 1)
+
+        if packaging <= 1:
+            return 0
+
         import math
-        return math.floor(obj.quantity / obj.part.part.packaging)
+        return math.floor(quantity / packaging)
 
     def get_bottle_quantity(self, obj):
-        if not obj.part or not obj.part.part or getattr(obj.part.part, 'packaging', 1) <= 1:
-            return obj.quantity
-        return obj.quantity % obj.part.part.packaging
+        if isinstance(obj, dict):
+            part = obj.get('part', None)
+            quantity = obj.get('quantity', 0)
+        else:
+            part = getattr(obj, 'part', None)
+            quantity = getattr(obj, 'quantity', 0)
+
+        if not part:
+            return quantity
+
+        if isinstance(part, dict):
+            inner_part = part.get('part', None)
+        else:
+            inner_part = getattr(part, 'part', None)
+
+        if not inner_part:
+            return quantity
+
+        if isinstance(inner_part, dict):
+            packaging = inner_part.get('packaging', 1)
+        else:
+            packaging = getattr(inner_part, 'packaging', 1)
+
+        if packaging <= 1:
+            return quantity
+
+        return quantity % packaging
 
     def validate(self, data):
         """Custom validation for the serializer.
@@ -1380,15 +1428,47 @@ class SalesOrderLineItemSerializer(
     bottle_quantity = serializers.SerializerMethodField()
 
     def get_case_quantity(self, obj):
-        if not obj.part or getattr(obj.part, 'packaging', 1) <= 1:
+        if isinstance(obj, dict):
+            part = obj.get('part', None)
+            quantity = obj.get('quantity', 0)
+        else:
+            part = getattr(obj, 'part', None)
+            quantity = getattr(obj, 'quantity', 0)
+
+        if not part:
             return 0
+
+        if isinstance(part, dict):
+            packaging = part.get('packaging', 1)
+        else:
+            packaging = getattr(part, 'packaging', 1)
+
+        if packaging <= 1:
+            return 0
+
         import math
-        return math.floor(obj.quantity / obj.part.packaging)
+        return math.floor(quantity / packaging)
 
     def get_bottle_quantity(self, obj):
-        if not obj.part or getattr(obj.part, 'packaging', 1) <= 1:
-            return obj.quantity
-        return obj.quantity % obj.part.packaging
+        if isinstance(obj, dict):
+            part = obj.get('part', None)
+            quantity = obj.get('quantity', 0)
+        else:
+            part = getattr(obj, 'part', None)
+            quantity = getattr(obj, 'quantity', 0)
+
+        if not part:
+            return quantity
+
+        if isinstance(part, dict):
+            packaging = part.get('packaging', 1)
+        else:
+            packaging = getattr(part, 'packaging', 1)
+
+        if packaging <= 1:
+            return quantity
+
+        return quantity % packaging
 
 
 class ShipmentShopSerializer(InvenTreeModelSerializer):
@@ -1617,9 +1697,9 @@ class SalesOrderAllocationSerializer(
                 data['sales_qty'] = int(float(total_sales))
                 data['actual_returned_qty'] = int(float(total_returned))
         else:
-            # Return actual values for secondary allocations (shop wise)
-            data['sales_qty'] = int(float(instance.sales_qty or 0))
-            data['actual_returned_qty'] = int(float(instance.actual_returned_qty or 0))
+            # Return 0 for secondary allocations to avoid multiplying sums
+            data['sales_qty'] = 0
+            data['actual_returned_qty'] = 0
             
         return data
 

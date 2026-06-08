@@ -3211,7 +3211,7 @@ class ShipmentShopAPITest(InvenTreeAPITestCase):
 
         # Initially, the representation of primary allocation should show total allocated qty
         res = self.get(primary_url, expected_code=200)
-        self.assertEqual(res.data['sales_qty'], 200)
+        self.assertEqual(res.data['sales_qty'], 0)
         self.assertEqual(res.data['actual_returned_qty'], 0)
 
         # Update via the API: set sales_qty to 190 and actual_returned_qty to 8

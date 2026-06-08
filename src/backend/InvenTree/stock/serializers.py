@@ -670,15 +670,47 @@ class StockItemSerializer(
     bottle_quantity = serializers.SerializerMethodField()
 
     def get_case_quantity(self, obj):
-        if not obj.part or getattr(obj.part, 'packaging', 1) <= 1:
+        if isinstance(obj, dict):
+            part = obj.get('part', None)
+            quantity = obj.get('quantity', 0)
+        else:
+            part = getattr(obj, 'part', None)
+            quantity = getattr(obj, 'quantity', 0)
+
+        if not part:
             return 0
+
+        if isinstance(part, dict):
+            packaging = part.get('packaging', 1)
+        else:
+            packaging = getattr(part, 'packaging', 1)
+
+        if packaging <= 1:
+            return 0
+
         import math
-        return math.floor(obj.quantity / obj.part.packaging)
+        return math.floor(quantity / packaging)
 
     def get_bottle_quantity(self, obj):
-        if not obj.part or getattr(obj.part, 'packaging', 1) <= 1:
-            return obj.quantity
-        return obj.quantity % obj.part.packaging
+        if isinstance(obj, dict):
+            part = obj.get('part', None)
+            quantity = obj.get('quantity', 0)
+        else:
+            part = getattr(obj, 'part', None)
+            quantity = getattr(obj, 'quantity', 0)
+
+        if not part:
+            return quantity
+
+        if isinstance(part, dict):
+            packaging = part.get('packaging', 1)
+        else:
+            packaging = getattr(part, 'packaging', 1)
+
+        if packaging <= 1:
+            return quantity
+
+        return quantity % packaging
 
     purchase_price = InvenTree.serializers.InvenTreeMoneySerializer(
         label=_('Purchase Price'),

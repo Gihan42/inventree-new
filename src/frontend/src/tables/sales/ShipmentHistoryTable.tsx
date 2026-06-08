@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import { useCallback, useMemo, useState, useEffect } from 'react';
+import { useCallback, useMemo, useState, useEffect, Fragment } from 'react';
 import { modals } from '@mantine/modals';
 import { IconPrinter, IconSearch, IconCheck, IconPlus } from '@tabler/icons-react';
 import { Anchor, Badge, Modal, Table, Group, Button, TextInput, Skeleton, Stack, Text, ActionIcon, Tooltip, NumberInput, Popover } from '@mantine/core';
@@ -22,6 +22,15 @@ import { api } from '../../App';
 import { type RowAction } from '@lib/components/RowActions';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
+
+const formatCasesBottles = (qty: number, pkg: number) => {
+  if (pkg <= 1) return `${qty}`;
+  const sign = qty < 0 ? '-' : '';
+  const absQty = Math.abs(qty);
+  const cases = Math.floor(absQty / pkg);
+  const bottles = absQty % pkg;
+  return `${sign}${cases}/${bottles}`;
+};
 
 export default function ShipmentHistoryTable({
   shipmentId,
@@ -126,6 +135,7 @@ export default function ShipmentHistoryTable({
 
   // States for interactive inline counting and one-by-one sales adding
   const [tempReturns, setTempReturns] = useState<Record<number, number>>({});
+  const [tempCasesBottles, setTempCasesBottles] = useState<Record<number, string>>({});
   const [saleIncrements, setSaleIncrements] = useState<Record<number, number>>({});
   const [savingPartId, setSavingPartId] = useState<number | null>(null);
 
@@ -546,107 +556,186 @@ export default function ShipmentHistoryTable({
                   <Table.Th style={{ fontSize: '12px' }}>{t`Serial/Batch`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Sales Qty`}</Table.Th>
-                  <Table.Th style={{ fontSize: '12px', textAlign: 'right', width: '140px' }}>{t`Returned Qty`}</Table.Th>
+                  <Table.Th style={{ fontSize: '12px', textAlign: 'right', width: '260px' }}>{t`Returned Qty`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Variance`}</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {groupedAllocations.map((group: any) => {
+                  const partId = group.part_detail?.pk || 0;
+                  const pkg = group.part_detail?.packaging || 1;
                   const allocated = Number(group.allocated || 0);
                   const sales = Number(group.sales || 0);
                   const returned = Number(group.returned || 0);
                   
                   // Compute temp value of returned quantity
-                  const currentTempReturned = tempReturns[group.part_detail?.pk] !== undefined
-                    ? tempReturns[group.part_detail?.pk]
+                  const currentTempReturned = tempReturns[partId] !== undefined
+                    ? tempReturns[partId]
                     : returned;
+                    
+                  const currentTempCasesBottles = tempCasesBottles[partId] !== undefined
+                    ? tempCasesBottles[partId]
+                    : formatCasesBottles(returned, pkg);
                     
                   const variance = (sales + currentTempReturned) - allocated;
                   const varianceStr = variance > 0 ? `+${variance}` : `${variance}`;
                   const color = variance < 0 ? 'red' : 'green';
 
-                  const hasReturnedChanged = tempReturns[group.part_detail?.pk] !== undefined && tempReturns[group.part_detail?.pk] !== returned;
+                  const hasReturnedChanged = tempReturns[partId] !== undefined && tempReturns[partId] !== returned;
+
+                  const handleCasesBottlesChange = (val: string) => {
+                    setTempCasesBottles((prev) => ({ ...prev, [partId]: val }));
+
+                    const valStr = val.trim();
+                    if (!valStr) {
+                      setTempReturns((prev) => ({ ...prev, [partId]: 0 }));
+                      return;
+                    }
+
+                    let total = 0;
+                    if (valStr.includes('/')) {
+                      const [casePart, bottlePart] = valStr.split('/');
+                      const cases = parseInt(casePart) || 0;
+                      const bottles = parseInt(bottlePart) || 0;
+                      total = cases * pkg + bottles;
+                    } else {
+                      const cases = parseInt(valStr) || 0;
+                      total = cases * pkg;
+                    }
+
+                    setTempReturns((prev) => ({ ...prev, [partId]: total }));
+                  };
+
+                  const handleQuantityChange = (val: number | string) => {
+                    const qtyVal = Number(val || 0);
+                    setTempReturns((prev) => ({ ...prev, [partId]: qtyVal }));
+                    setTempCasesBottles((prev) => ({ ...prev, [partId]: formatCasesBottles(qtyVal, pkg) }));
+                  };
+
+                  const allocatedCases = formatCasesBottles(allocated, pkg);
+                  const salesCases = formatCasesBottles(sales, pkg);
+                  const returnedCases = formatCasesBottles(currentTempReturned, pkg);
+                  const varianceCases = formatCasesBottles(variance, pkg);
 
                   return (
-                    <Table.Tr key={group.part_detail?.pk}>
-                      <Table.Td style={{ fontSize: '13px' }}>
-                        <Tooltip
-                          label={
-                            <Stack gap={4} p={4}>
-                              <Text size="11px" fw={700} c="white">{t`Assigned Shops`}:</Text>
-                              {group.shops.map((s: any, idx: number) => (
-                                <Group key={idx} justify="space-between" gap="xl">
-                                  <Text size="10px" fw={600} c="white">{s.name}</Text>
-                                  <Text size="10px" c="dimmed">
-                                    {t`Allocated`}: {s.allocated}
-                                  </Text>
-                                </Group>
-                              ))}
-                            </Stack>
-                          }
-                          withArrow
-                          position="right"
-                          multiline
-                        >
-                          <Text size="xs" fw={600} style={{ cursor: 'help', textDecoration: 'underline dashed #aaa' }}>
-                            {group.part_detail?.name || t`Unknown Stock Item`}
-                          </Text>
-                        </Tooltip>
-                        {group.part_detail?.IPN && (
-                          <Text size="10px" c="dimmed">IPN: {group.part_detail.IPN}</Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td style={{ fontSize: '13px' }}>
-                        {group.serial ? (
-                          <Badge size="xs" variant="outline" color="blue">#{group.serial}</Badge>
-                        ) : group.item_detail?.batch ? (
-                          <Badge size="xs" variant="outline" color="gray">Batch: {group.item_detail.batch}</Badge>
-                        ) : '---'}
-                      </Table.Td>
-                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>{allocated}</Table.Td>
-                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
-                        <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
-                          <Text fw={600}>{sales}</Text>
-                        </Group>
-                      </Table.Td>
-                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
-                        {canUpdateQty && selectedShipment?.metadata?.closed !== true ? (
+                    <Fragment key={partId}>
+                      <Table.Tr>
+                        <Table.Td style={{ fontSize: '13px' }}>
+                          <Tooltip
+                            label={
+                              <Stack gap={4} p={4}>
+                                <Text size="11px" fw={700} c="white">{t`Assigned Shops`}:</Text>
+                                {group.shops.map((s: any, idx: number) => (
+                                  <Group key={idx} justify="space-between" gap="xl">
+                                    <Text size="10px" fw={600} c="white">{s.name}</Text>
+                                    <Text size="10px" c="dimmed">
+                                      {t`Allocated`}: {s.allocated}
+                                    </Text>
+                                  </Group>
+                                ))}
+                              </Stack>
+                            }
+                            withArrow
+                            position="right"
+                            multiline
+                          >
+                            <Text size="xs" fw={600} style={{ cursor: 'help', textDecoration: 'underline dashed #aaa' }}>
+                              {group.part_detail?.name || t`Unknown Stock Item`}
+                            </Text>
+                          </Tooltip>
+                          {group.part_detail?.IPN && (
+                            <Text size="10px" c="dimmed">IPN: {group.part_detail.IPN}</Text>
+                          )}
+                        </Table.Td>
+                        <Table.Td style={{ fontSize: '13px' }}>
+                          {group.serial ? (
+                            <Badge size="xs" variant="outline" color="blue">#{group.serial}</Badge>
+                          ) : group.item_detail?.batch ? (
+                            <Badge size="xs" variant="outline" color="gray">Batch: {group.item_detail.batch}</Badge>
+                          ) : '---'}
+                        </Table.Td>
+                        <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>{allocated}</Table.Td>
+                        <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
                           <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
-                            <NumberInput
-                              value={currentTempReturned}
-                              onChange={(val) => {
-                                setTempReturns((prev) => ({
-                                  ...prev,
-                                  [group.part_detail?.pk]: Number(val || 0)
-                                }));
-                              }}
-                              min={0}
-                              step={1}
-                              size="xs"
-                              style={{ width: '70px' }}
-                            />
-                            {hasReturnedChanged && (
-                              <ActionIcon
-                                size="xs"
-                                color="green"
-                                variant="light"
-                                loading={savingPartId === group.part_detail?.pk}
-                                onClick={() => handleUpdateAllocation(group.allocations[0], tempReturns[group.part_detail?.pk], null, group.part_detail?.pk)}
-                              >
-                                <IconCheck size={14} />
-                              </ActionIcon>
-                            )}
+                            <Text fw={600}>{sales}</Text>
                           </Group>
-                        ) : (
-                          <Text fw={600}>{returned}</Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
-                        <Badge color={color} variant="light">
-                          {varianceStr}
-                        </Badge>
-                      </Table.Td>
-                    </Table.Tr>
+                        </Table.Td>
+                        <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
+                          {canUpdateQty && selectedShipment?.metadata?.closed !== true ? (
+                            <Group gap="xs" justify="flex-end" style={{ flexWrap: 'nowrap' }}>
+                              <TextInput
+                                value={currentTempCasesBottles}
+                                onChange={(e) => handleCasesBottlesChange(e.currentTarget.value)}
+                                placeholder={pkg > 1 ? t`Cases/Bottles` : t`Qty`}
+                                disabled={pkg <= 1}
+                                size="xs"
+                                style={{ width: '100px' }}
+                              />
+                              <NumberInput
+                                value={currentTempReturned}
+                                onChange={handleQuantityChange}
+                                min={0}
+                                step={1}
+                                size="xs"
+                                style={{ width: '70px' }}
+                              />
+                              {hasReturnedChanged && (
+                                <ActionIcon
+                                  size="xs"
+                                  color="green"
+                                  variant="light"
+                                  loading={savingPartId === partId}
+                                  onClick={() => {
+                                    handleUpdateAllocation(group.allocations[0], currentTempReturned, null, partId);
+                                    setTempCasesBottles((prev) => {
+                                      const next = { ...prev };
+                                      delete next[partId];
+                                      return next;
+                                    });
+                                  }}
+                                >
+                                  <IconCheck size={14} />
+                                </ActionIcon>
+                              )}
+                            </Group>
+                          ) : (
+                            <Text fw={600}>{returned}</Text>
+                          )}
+                        </Table.Td>
+                        <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>
+                          <Badge color={color} variant="light">
+                            {varianceStr}
+                          </Badge>
+                        </Table.Td>
+                      </Table.Tr>
+                      <Table.Tr style={{ backgroundColor: 'rgba(248, 249, 250, 0.4)' }}>
+                        <Table.Td colSpan={2} style={{ padding: '2px 10px', borderTop: 'none' }}>
+                          <Text size="10px" c="dimmed" style={{ textAlign: 'right', fontStyle: 'italic' }}>
+                            {pkg > 1 ? t`Cases/Bottles` : ''}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td style={{ padding: '2px 10px', borderTop: 'none', textAlign: 'right' }}>
+                          <Text size="11px" c="dimmed" fw={500}>
+                            {pkg > 1 ? allocatedCases : ''}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td style={{ padding: '2px 10px', borderTop: 'none', textAlign: 'right' }}>
+                          <Text size="11px" c="dimmed" fw={500}>
+                            {pkg > 1 ? salesCases : ''}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td style={{ padding: '2px 10px', borderTop: 'none', textAlign: 'right' }}>
+                          <Text size="11px" c="dimmed" fw={500}>
+                            {pkg > 1 ? returnedCases : ''}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td style={{ padding: '2px 10px', borderTop: 'none', textAlign: 'right' }}>
+                          <Text size="11px" c="dimmed" fw={500}>
+                            {pkg > 1 ? varianceCases : ''}
+                          </Text>
+                        </Table.Td>
+                      </Table.Tr>
+                    </Fragment>
                   );
                 })}
               </Table.Tbody>
@@ -663,7 +752,6 @@ export default function ShipmentHistoryTable({
           defaultSortColumn: 'pk',
           defaultSortDirection: 'desc',
           params: {
-            shipped: true,
             order_detail: true,
             customer_detail: showOrderInfo,
             ordering: '-id'

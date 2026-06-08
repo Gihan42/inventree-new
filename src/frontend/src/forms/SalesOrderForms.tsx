@@ -405,6 +405,32 @@ function SalesOrderAllocateLineRow({
   record: any;
   sourceLocation?: number | null;
 }>) {
+  const [selectedStockItem, setSelectedStockItem] = useState<any>(null);
+
+  const pkg = record.part_detail?.packaging || 1;
+
+  // Helper: compute cases/bottles string from a total quantity
+  const computeCasesBottles = (qty: number | null, pkg: number): string => {
+    if (!qty || qty <= 0) return '';
+    if (pkg <= 1) return `${qty}`;
+    const cases = Math.floor(qty / pkg);
+    const bottles = qty % pkg;
+    return `${cases}/${bottles}`;
+  };
+
+  const [casesBottlesValue, setCasesBottlesValue] = useState<string>(() => {
+    return computeCasesBottles(props.item.quantity, pkg);
+  });
+
+  const maxAllowed = useMemo(() => {
+    const remainingLineRequired = Math.max(0, record.quantity - record.allocated);
+    if (selectedStockItem) {
+      const availableStock = Math.max(0, selectedStockItem.quantity - selectedStockItem.allocated);
+      return Math.min(remainingLineRequired, availableStock);
+    }
+    return remainingLineRequired;
+  }, [selectedStockItem, record]);
+
   // Statically defined field for selecting the stock item
   const stockItemField: ApiFormFieldType = useMemo(() => {
     return {
@@ -424,6 +450,7 @@ function SalesOrderAllocateLineRow({
       name: 'stock_item',
       onValueChange: (value: any, instance: any) => {
         props.changeFn(props.idx, 'stock_item', value);
+        setSelectedStockItem(instance || null);
 
         // Update the allocated quantity based on the selected stock item
         if (instance) {
@@ -437,11 +464,49 @@ function SalesOrderAllocateLineRow({
 
           if (quantity != props.item.quantity) {
             props.changeFn(props.idx, 'quantity', quantity);
+            setCasesBottlesValue(computeCasesBottles(quantity, pkg));
           }
         }
       }
     };
-  }, [sourceLocation, record, props]);
+  }, [sourceLocation, record, props, pkg]);
+
+  // Statically defined field for selecting the cases/bottles input
+  const casesBottlesField: ApiFormFieldType = useMemo(() => {
+    return {
+      field_type: 'string',
+      name: 'packaged_quantity',
+      value: casesBottlesValue,
+      disabled: pkg <= 1,
+      onValueChange: (value: any) => {
+        const valStr = (value ?? '').toString().trim();
+        setCasesBottlesValue(valStr);
+
+        if (!valStr) {
+          props.changeFn(props.idx, 'quantity', 0);
+          return;
+        }
+
+        let total = 0;
+        if (valStr.includes('/')) {
+          const [casePart, bottlePart] = valStr.split('/');
+          const cases = parseInt(casePart) || 0;
+          const bottles = parseInt(bottlePart) || 0;
+          total = cases * pkg + bottles;
+        } else {
+          const cases = parseInt(valStr) || 0;
+          total = cases * pkg;
+        }
+
+        if (total > maxAllowed) {
+          total = maxAllowed;
+          setCasesBottlesValue(computeCasesBottles(total, pkg));
+        }
+
+        props.changeFn(props.idx, 'quantity', total);
+      }
+    };
+  }, [casesBottlesValue, pkg, props, maxAllowed]);
 
   // Statically defined field for selecting the allocation quantity
   const quantityField: ApiFormFieldType = useMemo(() => {
@@ -450,11 +515,18 @@ function SalesOrderAllocateLineRow({
       name: 'quantity',
       required: true,
       value: props.item.quantity,
+      min: 0,
+      max: maxAllowed,
       onValueChange: (value: any) => {
-        props.changeFn(props.idx, 'quantity', value);
+        let qtyVal = value !== null && value !== undefined ? Number(value) : 0;
+        if (qtyVal > maxAllowed) {
+          qtyVal = maxAllowed;
+        }
+        props.changeFn(props.idx, 'quantity', qtyVal);
+        setCasesBottlesValue(computeCasesBottles(qtyVal, pkg));
       }
-    };
-  }, [props]);
+    } as any;
+  }, [props, maxAllowed, pkg]);
 
   return (
     <Table.Tr key={`table-row-${props.idx}-${record.pk}`}>
@@ -473,6 +545,13 @@ function SalesOrderAllocateLineRow({
           fieldName='stock_item'
           fieldDefinition={stockItemField}
           error={props.rowErrors?.stock_item?.message}
+        />
+      </Table.Td>
+      <Table.Td>
+        <StandaloneField
+          fieldName='packaged_quantity'
+          fieldDefinition={casesBottlesField}
+          error={props.rowErrors?.packaged_quantity?.message}
         />
       </Table.Td>
       <Table.Td>
@@ -526,10 +605,11 @@ export function useAllocateToSalesOrderForm({
         field_type: 'table',
         value: [],
         headers: [
-          { title: t`Stock Item`, style: { minWidth: '200px' } },
-          { title: t`Allocated`, style: { minWidth: '200px' } },
-          { title: t`Stock Item`, style: { width: '100%' } },
-          { title: t`Quantity`, style: { minWidth: '200px' } },
+          { title: t`Stock Item`, style: { width: '35%', minWidth: '200px' } },
+          { title: t`Allocated`, style: { width: '100px', minWidth: '80px' } },
+          { title: t`Stock Item`, style: { width: '25%', minWidth: '200px' } },
+          { title: t`Cases & Bottles`, style: { width: '15%', minWidth: '130px' } },
+          { title: t`Quantity`, style: { width: '10%', minWidth: '90px' } },
           { title: '', style: { width: '50px' } }
         ],
         modelRenderer: (row: TableFieldRowProps) => {
