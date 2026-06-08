@@ -109,11 +109,7 @@ function OutputAllocationDrawer({
                   {t`Serial Number`}: {output.serial}
                 </Text>
               )}
-              {output?.batch && (
-                <Text size='sm'>
-                  {t`Batch Code`}: {output.batch}
-                </Text>
-              )}
+              {/* Hide batch code */}
             </Group>
           </Paper>
           <Space h='lg' />
@@ -444,8 +440,8 @@ export default function BuildOutputTable({
         choiceFunction: StatusFilterOptions(ModelType.stockitem)
       },
       StockLocationFilter(),
-      HasBatchCodeFilter(),
-      BatchFilter(),
+      // HasBatchCodeFilter(),
+      // BatchFilter(),
       IsSerializedFilter(),
       SerialFilter(),
       SerialLTEFilter(),
@@ -642,7 +638,8 @@ export default function BuildOutputTable({
       },
       {
         accessor: 'batch',
-        sortable: true
+        sortable: true,
+        hidden: true
       },
       StatusColumn({
         accessor: 'status',

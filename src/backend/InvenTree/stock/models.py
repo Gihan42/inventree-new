@@ -806,6 +806,62 @@ class StockItem(
 
         notes = kwargs.pop('notes', '')
 
+        # Check if we should merge this item into an existing one
+        if not self.serial and self.part and self.location:
+            existing = StockItem.objects.filter(
+                part=self.part,
+                location=self.location,
+                sales_order=None,
+                belongs_to=None,
+                customer=None,
+                consumed_by=None,
+                is_building=False
+            )
+            if self.pk:
+                existing = existing.exclude(pk=self.pk)
+
+            existing = existing.filter(Q(serial='') | Q(serial__isnull=True)).first()
+
+            if existing:
+                if self.pk:
+                    existing.merge_stock_items([self], user=user)
+                    self.pk = existing.pk
+                    self.quantity = existing.quantity
+                    self.notes = existing.notes
+                    return
+                else:
+                    existing.quantity += self.quantity
+                    if self.notes:
+                        if existing.notes:
+                            existing.notes += f"\n{self.notes}"
+                        else:
+                            existing.notes = self.notes
+
+                    if not existing.purchase_order and self.purchase_order:
+                        existing.purchase_order = self.purchase_order
+                    if not existing.supplier_part and self.supplier_part:
+                        existing.supplier_part = self.supplier_part
+                    if not existing.build and self.build:
+                        existing.build = self.build
+
+                    existing.status = self.status
+                    existing.save(user=user)
+
+                    existing.add_tracking_entry(
+                        StockHistoryCode.STOCK_ADD,
+                        user,
+                        deltas={
+                            'added': float(self.quantity),
+                            'quantity': float(existing.quantity),
+                        },
+                        notes=self.notes,
+                    )
+
+                    self.pk = existing.pk
+                    self.quantity = existing.quantity
+                    self.notes = existing.notes
+                    return
+
         if self.pk:
             # StockItem has already been saved
 
@@ -1123,7 +1179,7 @@ class StockItem(
         blank=True,
         null=True,
         help_text=_('Batch code for this stock item'),
-        default=generate_batch_code,
+        default='',
     )
 
     quantity = models.DecimalField(

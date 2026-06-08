@@ -799,15 +799,7 @@ function LineItemFormRow({
               variant={locationOpen ? 'outline' : 'transparent'}
               disabled={virtual}
             />
-            <ActionButton
-              size='sm'
-              onClick={() => batchHandlers.toggle()}
-              icon={<InvenTreeIcon icon='batch_code' />}
-              tooltip={t`Assign Batch Code`}
-              tooltipAlignment='top'
-              variant={batchOpen ? 'outline' : 'transparent'}
-              disabled={virtual}
-            />
+             {/* Hide Assign Batch Code button */}
             {trackable && (
               <ActionButton
                 size='sm'
@@ -961,7 +953,7 @@ function LineItemFormRow({
         </Table.Tr>
       )}
       <TableFieldExtraRow
-        visible={batchOpen}
+        visible={false}
         onValueChange={(value) => {
           props.changeFn(props.idx, 'batch_code', value);
         }}

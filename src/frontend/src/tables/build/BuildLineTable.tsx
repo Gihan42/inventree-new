@@ -94,6 +94,7 @@ export function BuildLineSubTable({
       {
         accessor: 'stock_item_detail.batch',
         title: t`Batch`,
+        hidden: true,
         copyable: true,
         copyAccessor: 'stock_item_detail.batch'
       },

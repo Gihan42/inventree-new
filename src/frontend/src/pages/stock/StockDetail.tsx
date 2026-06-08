@@ -279,7 +279,7 @@ export default function StockDetail() {
         type: 'text',
         name: 'batch',
         label: t`Batch Code`,
-        hidden: !stockitem.batch
+        hidden: true
       }
     ];
 
@@ -974,7 +974,7 @@ export default function StockDetail() {
           <DetailsBadge
             color='blue'
             label={`${t`Batch Code`}: ${stockitem.batch}`}
-            visible={!!stockitem.batch}
+            visible={false}
             key='batch'
           />,
           <StatusRenderer

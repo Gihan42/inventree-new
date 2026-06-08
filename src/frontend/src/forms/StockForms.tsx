@@ -328,6 +328,7 @@ export function useStockFields({
           (stockItem?.quantity != undefined && stockItem?.quantity != 1)
       },
       batch: {
+        hidden: true,
         default: '',
         placeholderAutofill: true,
         placeholder: batchGenerator.result

@@ -766,6 +766,33 @@ class StockTest(StockTestBase):
         # Final purchase price should be the weighted average
         self.assertAlmostEqual(s1.purchase_price.amount, 16.875, places=3)
 
+    def test_batch_code_default(self):
+        """Test that the batch code defaults to an empty string."""
+        part = Part.objects.first()
+        s = StockItem.objects.create(part=part, quantity=10)
+        self.assertEqual(s.batch, '')
+
+    def test_automatic_merge(self):
+        """Test that un-serialized items of the same part at the same location merge automatically."""
+        part = Part.objects.first()
+        part.stock_items.filter(location=self.home).delete()
+
+        # Create first item
+        s1 = StockItem.objects.create(part=part, location=self.home, quantity=10, notes="First")
+        self.assertEqual(s1.batch, '')
+
+        # Create second item at the same location
+        s2 = StockItem.objects.create(part=part, location=self.home, quantity=25, notes="Second")
+        
+        # Check that they were merged automatically into s1
+        s1.refresh_from_db()
+        self.assertEqual(s1.quantity, 35)
+        self.assertIn("First", s1.notes)
+        self.assertIn("Second", s1.notes)
+
+        # Check that part.stock_items only has one item in self.home
+        self.assertEqual(part.stock_items.filter(location=self.home).count(), 1)
+
     def test_notify_low_stock(self):
         """Test that the 'notify_low_stock' task is triggered correctly."""
         FUNC_NAME = 'part.tasks.notify_low_stock_if_required'

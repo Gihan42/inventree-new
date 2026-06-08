@@ -161,6 +161,7 @@ export default function SalesOrderAllocationTable({
         title: t`Batch Code`,
         sortable: true,
         switchable: true,
+        hidden: true,
         render: (record: any) => record?.item_detail?.batch,
         copyable: true,
         copyAccessor: 'item_detail.batch'

@@ -300,7 +300,7 @@ export default function ShipmentHistoryTable({
             <strong>${group.part_detail?.name || 'Unknown Stock Item'}</strong>
             <div style="font-size: 11px; color: #666; margin-top: 4px;">Assigned Shops: ${shopsList}</div>
           </td>
-          <td>${group.serial ? `#${group.serial}` : group.item_detail?.batch ? `Batch: ${group.item_detail.batch}` : '---'}</td>
+          <td>${group.serial ? `#${group.serial}` : '---'}</td>
           <td style="text-align: right;">${group.allocated}</td>
           <td style="text-align: right;">${group.sales}</td>
           <td style="text-align: right;">${group.returned}</td>
@@ -331,7 +331,7 @@ export default function ShipmentHistoryTable({
             <thead>
               <tr>
                 <th>Stock Item Name</th>
-                <th>Serial/Batch</th>
+                <th>Serial</th>
                 <th style="text-align: right;">Allocated Qty</th>
                 <th style="text-align: right;">Sales Qty</th>
                 <th style="text-align: right;">Returned Qty</th>
@@ -553,7 +553,7 @@ export default function ShipmentHistoryTable({
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th style={{ fontSize: '12px' }}>{t`Stock Item Name`}</Table.Th>
-                  <Table.Th style={{ fontSize: '12px' }}>{t`Serial/Batch`}</Table.Th>
+                  <Table.Th style={{ fontSize: '12px' }}>{t`Serial`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Allocated Qty`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right' }}>{t`Sales Qty`}</Table.Th>
                   <Table.Th style={{ fontSize: '12px', textAlign: 'right', width: '260px' }}>{t`Returned Qty`}</Table.Th>
@@ -650,8 +650,6 @@ export default function ShipmentHistoryTable({
                         <Table.Td style={{ fontSize: '13px' }}>
                           {group.serial ? (
                             <Badge size="xs" variant="outline" color="blue">#{group.serial}</Badge>
-                          ) : group.item_detail?.batch ? (
-                            <Badge size="xs" variant="outline" color="gray">Batch: {group.item_detail.batch}</Badge>
                           ) : '---'}
                         </Table.Td>
                         <Table.Td style={{ fontSize: '13px', textAlign: 'right' }}>{allocated}</Table.Td>

@@ -111,7 +111,8 @@ function stockItemTableColumns({
     {
       accessor: 'batch',
       sortable: true,
-      copyable: true
+      copyable: true,
+      hidden: true
     },
     LocationColumn({
       hidden: !showLocation,
@@ -275,8 +276,8 @@ function stockItemTableFilters({
       label: t`Sent to Customer`,
       description: t`Show items which have been sent to a customer`
     },
-    HasBatchCodeFilter(),
-    BatchFilter(),
+    // HasBatchCodeFilter(),
+    // BatchFilter(),
     IsSerializedFilter(),
     SerialFilter(),
     SerialLTEFilter(),
@@ -474,7 +475,7 @@ export function StockItemTable({
   const stockAdjustActions = useStockAdjustActions({
     formProps: stockOperationProps,
     return: allowReturn,
-    changeBatch: true
+    changeBatch: false
   });
 
   const tableActions = useMemo(() => {

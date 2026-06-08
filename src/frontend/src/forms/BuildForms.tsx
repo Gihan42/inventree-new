@@ -106,6 +106,7 @@ export function useBuildOrderFields({
         icon: <IconTruckDelivery />
       },
       batch: {
+        hidden: true,
         placeholder: batchGenerator.result,
         placeholderAutofill: true,
         value: batchCode,
@@ -203,6 +204,7 @@ export function useBuildOrderOutputFields({
         placeholderAutofill: true
       },
       batch_code: {
+        hidden: true,
         placeholder: batchGenerator.result,
         placeholderAutofill: true
       },
@@ -298,7 +300,7 @@ function BuildOutputFormRow({
             </TableFieldErrorWrapper>
           </Table.Td>
         )}
-        <Table.Td>{record.batch}</Table.Td>
+        {/* Hide batch column */}
         <Table.Td>
           <StatusRenderer
             status={record.custom_status_key || record.status}
@@ -357,7 +359,6 @@ export function useCompleteBuildOutputsForm({
           { title: t`Stock Item` },
           { title: t`Build Output` },
           { title: t`Quantity to Complete`, style: { width: '200px' } },
-          { title: t`Batch` },
           { title: t`Status` },
           { title: '', style: { width: '50px' } }
         ]
@@ -434,7 +435,6 @@ export function useScrapBuildOutputsForm({
           { title: t`Stock Item` },
           { title: t`Build Output` },
           { title: t`Quantity to Scrap`, style: { width: '200px' } },
-          { title: t`Batch` },
           { title: t`Status` },
           { title: '', style: { width: '50px' } }
         ]
@@ -503,7 +503,6 @@ export function useCancelBuildOutputsForm({
         headers: [
           { title: t`Stock Item` },
           { title: t`Stock Item` },
-          { title: t`Batch` },
           { title: t`Status` },
           { title: '', style: { width: '50px' } }
         ]

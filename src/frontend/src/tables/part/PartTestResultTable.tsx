@@ -262,13 +262,7 @@ export default function PartTestResultTable({
           } else {
             const extra: ReactNode[] = [];
 
-            if (record.batch) {
-              extra.push(
-                <Text key='batch' size='sm'>
-                  {t`Batch Code`}: {record.batch}
-                </Text>
-              );
-            }
+            {/* Hide batch code in hover card */}
 
             return (
               <TableHoverCard
@@ -289,7 +283,8 @@ export default function PartTestResultTable({
         title: t`Batch Code`,
         sortable: true,
         switchable: true,
-        copyable: true
+        copyable: true,
+        hidden: true
       },
       LocationColumn({
         accessor: 'location_detail'
@@ -310,8 +305,8 @@ export default function PartTestResultTable({
       SerialFilter(),
       SerialGTEFilter(),
       SerialLTEFilter(),
-      HasBatchCodeFilter(),
-      BatchFilter(),
+      // HasBatchCodeFilter(),
+      // BatchFilter(),
       IsSerializedFilter(),
       {
         name: 'status',

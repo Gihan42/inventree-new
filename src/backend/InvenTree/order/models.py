@@ -988,6 +988,9 @@ class PurchaseOrder(TotalPriceMixin, Order):
         # List of stock items which have been created
         stock_items: list[stock.models.StockItem] = []
 
+        # List of (item, received_qty) for history tracking
+        item_received_qtys = []
+
         # List of stock items to bulk create
         bulk_create_items: list[stock.models.StockItem] = []
 
@@ -1149,27 +1152,52 @@ class PurchaseOrder(TotalPriceMixin, Order):
                     serials=serials, **stock_data
                 )
 
-                for item in new_items:
-                    item.set_status(status, custom_values=custom_stock_status_values)
-                    stock_items.append(item)
+                for new_item in new_items:
+                    new_item.set_status(status, custom_values=custom_stock_status_values)
+                    stock_items.append(new_item)
+                    item_received_qtys.append((new_item, 1))
 
             else:
-                new_item = stock.models.StockItem(
-                    **stock_data,
-                    serial='',
-                    tree_id=stock.models.StockItem.getNextTreeID(),
-                    parent=None,
-                    level=0,
-                    lft=1,
-                    rght=2,
-                )
+                existing_item = stock.models.StockItem.objects.filter(
+                    part=supplier_part.part,
+                    location=stock_location,
+                    sales_order=None,
+                    belongs_to=None,
+                    customer=None,
+                    consumed_by=None,
+                    is_building=False
+                ).filter(Q(serial='') | Q(serial__isnull=True)).first()
 
-                new_item.set_status(status, custom_values=custom_stock_status_values)
+                if existing_item:
+                    existing_item.quantity += stock_quantity
+                    existing_item.status = status
+                    note_str = item.get('note', '') or item.get('notes', '')
+                    if note_str:
+                        if existing_item.notes:
+                            existing_item.notes += f"\n{note_str}"
+                        else:
+                            existing_item.notes = note_str
+                    existing_item.save(user=user)
+                    stock_items.append(existing_item)
+                    item_received_qtys.append((existing_item, stock_quantity))
+                else:
+                    stock_data['batch'] = ''
+                    new_item = stock.models.StockItem(
+                        **stock_data,
+                        serial='',
+                        tree_id=stock.models.StockItem.getNextTreeID(),
+                        parent=None,
+                        level=0,
+                        lft=1,
+                        rght=2,
+                    )
 
-                if barcode:
-                    new_item.assign_barcode(barcode_data=barcode, save=False)
+                    new_item.set_status(status, custom_values=custom_stock_status_values)
 
-                bulk_create_items.append(new_item)
+                    if barcode:
+                        new_item.assign_barcode(barcode_data=barcode, save=False)
+
+                    bulk_create_items.append(new_item)
 
         # Bulk create new stock items
         if len(bulk_create_items) > 0:
@@ -1185,9 +1213,11 @@ class PurchaseOrder(TotalPriceMixin, Order):
             ).prefetch_related('location')
 
             stock_items.extend(created_items)
+            for new_item in created_items:
+                item_received_qtys.append((new_item, new_item.quantity))
 
         # Generate a new tracking entry for each stock item
-        for item in stock_items:
+        for item, qty in item_received_qtys:
             tracking_entries.append(
                 item.add_tracking_entry(
                     StockHistoryCode.RECEIVED_AGAINST_PURCHASE_ORDER,
@@ -1195,7 +1225,7 @@ class PurchaseOrder(TotalPriceMixin, Order):
                     deltas={
                         'location': item.location.pk if item.location else None,
                         'purchaseorder': self.pk,
-                        'quantity': float(item.quantity),
+                        'quantity': float(qty),
                     },
                     commit=False,
                 )

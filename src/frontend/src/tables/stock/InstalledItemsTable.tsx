@@ -68,6 +68,7 @@ export default function InstalledItemsTable({
       }),
       {
         accessor: 'batch',
+        hidden: true,
         switchable: false
       },
       StatusColumn({ model: ModelType.stockitem })
