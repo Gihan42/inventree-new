@@ -88,18 +88,16 @@ export function usePurchaseOrderLineItemFields({
   const [quantity, setQuantity] = useState<number>(initialQuantity ?? 1);
   const [quantityClamped, setQuantityClamped] = useState<boolean>(false);
 
-<<<<<<< HEAD
   // Displayed value for the Cases/Bottles field (e.g. "6/7")
   const [casesBottlesValue, setCasesBottlesValue] = useState<string>('');
-  // Validation error for the Cases/Bottles field
+  // Validation error for the Cases/Bottles field (kept for potential future use)
   const [casesBottlesError, setCasesBottlesError] = useState<string | undefined>(undefined);
-=======
+
   useEffect(() => {
     if (initialQuantity !== undefined) {
       setQuantity(initialQuantity);
     }
   }, [initialQuantity]);
->>>>>>> 47a0cf910429be53d7e641cb05471b9143632e3e
 
   // Internal part information
   const [part, setPart] = useState<any>({});
