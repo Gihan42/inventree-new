@@ -1344,7 +1344,7 @@ class SalesOrderAllocationOutputOptions(OutputConfiguration):
 
 
 class SalesOrderAllocationList(
-    SalesOrderAllocationMixin, BulkUpdateMixin, OutputOptionsMixin, ListAPI
+    SalesOrderAllocationMixin, BulkUpdateMixin, OutputOptionsMixin, ListCreateAPI
 ):
     """API endpoint for listing SalesOrderAllocation objects."""
 

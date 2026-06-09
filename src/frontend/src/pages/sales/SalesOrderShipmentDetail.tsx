@@ -282,48 +282,73 @@ export function ShipmentDeliveryBreakdown({
     const group = groupedUnassignedAllocations.find(g => g.groupKey === groupKey);
     if (!group) return;
 
-    let remainingQty = qtyToAssign;
     const promises = [];
-    
-    for (const alloc of group.allocations) {
-      if (remainingQty <= 0) break;
-      const assignQty = Math.min(alloc.quantity, remainingQty);
-      
-      const existingShopAlloc = allocations.find(
-        (a) =>
-          a.shop === shopId &&
-          a.line === alloc.line &&
-          a.item === alloc.item
-      );
+    const firstAlloc = group.allocations[0];
+    const existingShopAlloc = firstAlloc ? allocations.find(
+      (a) =>
+        a.shop === shopId &&
+        a.line === firstAlloc.line &&
+        a.item === firstAlloc.item
+    ) : null;
 
-      if (existingShopAlloc) {
-        const newReturnedQty = Number(existingShopAlloc.actual_returned_qty || 0) + Number(alloc.actual_returned_qty || 0);
-        promises.push(
-          api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, existingShopAlloc.pk), {
-            quantity: Number(existingShopAlloc.quantity || 0) + assignQty,
-            actual_returned_qty: newReturnedQty
-          })
-        );
-        if (assignQty === alloc.quantity) {
+    if (existingShopAlloc) {
+      promises.push(
+        api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, existingShopAlloc.pk), {
+          quantity: Number(existingShopAlloc.quantity || 0) + qtyToAssign
+        })
+      );
+      let remainingToDeduct = qtyToAssign;
+      for (const alloc of group.allocations) {
+        if (remainingToDeduct <= 0) break;
+        const deductQty = Math.min(alloc.quantity, remainingToDeduct);
+        if (deductQty >= alloc.quantity) {
           promises.push(
             api.delete(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk))
           );
         } else {
           promises.push(
             api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
-              quantity: alloc.quantity - assignQty
+              quantity: alloc.quantity - deductQty
             })
           );
         }
-      } else {
+        remainingToDeduct -= deductQty;
+      }
+    } else {
+      promises.push(
+        api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, firstAlloc.pk), {
+          shop: shopId,
+          quantity: qtyToAssign
+        })
+      );
+      let remainingToDeduct = qtyToAssign - firstAlloc.quantity;
+      if (remainingToDeduct > 0) {
+        for (const alloc of group.allocations.slice(1)) {
+          if (remainingToDeduct <= 0) break;
+          const deductQty = Math.min(alloc.quantity, remainingToDeduct);
+          if (deductQty >= alloc.quantity) {
+            promises.push(
+              api.delete(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk))
+            );
+          } else {
+            promises.push(
+              api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
+                quantity: alloc.quantity - deductQty
+              })
+            );
+          }
+          remainingToDeduct -= deductQty;
+        }
+      } else if (remainingToDeduct < 0) {
         promises.push(
-          api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
-            shop: shopId,
-            quantity: assignQty
+          api.post(apiUrl(ApiEndpoints.sales_order_allocation_list), {
+            line: firstAlloc.line,
+            item: firstAlloc.item,
+            quantity: -remainingToDeduct,
+            shipment: shipmentId
           })
         );
       }
-      remainingQty -= assignQty;
     }
 
     Promise.all(promises)
@@ -351,47 +376,75 @@ export function ShipmentDeliveryBreakdown({
     setBulkAssigning(true);
     const promises = groupedUnassignedAllocations.map((group) => {
       const qty = assigningQuantities[group.groupKey] ?? group.quantity;
-      let remainingQty = qty;
-      const patchPromises = [];
-      for (const alloc of group.allocations) {
-        if (remainingQty <= 0) break;
-        const assignQty = Math.min(alloc.quantity, remainingQty);
-        
-        const existingShopAlloc = allocations.find(
-          (a) =>
-            a.shop === shopId &&
-            a.line === alloc.line &&
-            a.item === alloc.item
-        );
+      if (!qty || qty <= 0) return Promise.resolve();
 
-        if (existingShopAlloc) {
-          const newReturnedQty = Number(existingShopAlloc.actual_returned_qty || 0) + Number(alloc.actual_returned_qty || 0);
-          patchPromises.push(
-            api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, existingShopAlloc.pk), {
-              quantity: Number(existingShopAlloc.quantity || 0) + assignQty,
-              actual_returned_qty: newReturnedQty
-            })
-          );
-          if (assignQty === alloc.quantity) {
+      const patchPromises = [];
+      const firstAlloc = group.allocations[0];
+      const existingShopAlloc = firstAlloc ? allocations.find(
+        (a) =>
+          a.shop === shopId &&
+          a.line === firstAlloc.line &&
+          a.item === firstAlloc.item
+      ) : null;
+
+      if (existingShopAlloc) {
+        patchPromises.push(
+          api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, existingShopAlloc.pk), {
+            quantity: Number(existingShopAlloc.quantity || 0) + qty
+          })
+        );
+        let remainingToDeduct = qty;
+        for (const alloc of group.allocations) {
+          if (remainingToDeduct <= 0) break;
+          const deductQty = Math.min(alloc.quantity, remainingToDeduct);
+          if (deductQty >= alloc.quantity) {
             patchPromises.push(
               api.delete(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk))
             );
           } else {
             patchPromises.push(
               api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
-                quantity: alloc.quantity - assignQty
+                quantity: alloc.quantity - deductQty
               })
             );
           }
-        } else {
+          remainingToDeduct -= deductQty;
+        }
+      } else {
+        patchPromises.push(
+          api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, firstAlloc.pk), {
+            shop: shopId,
+            quantity: qty
+          })
+        );
+        let remainingToDeduct = qty - firstAlloc.quantity;
+        if (remainingToDeduct > 0) {
+          for (const alloc of group.allocations.slice(1)) {
+            if (remainingToDeduct <= 0) break;
+            const deductQty = Math.min(alloc.quantity, remainingToDeduct);
+            if (deductQty >= alloc.quantity) {
+              patchPromises.push(
+                api.delete(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk))
+              );
+            } else {
+              patchPromises.push(
+                api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
+                  quantity: alloc.quantity - deductQty
+                })
+              );
+            }
+            remainingToDeduct -= deductQty;
+          }
+        } else if (remainingToDeduct < 0) {
           patchPromises.push(
-            api.patch(apiUrl(ApiEndpoints.sales_order_allocation_list, alloc.pk), {
-              shop: shopId,
-              quantity: assignQty
+            api.post(apiUrl(ApiEndpoints.sales_order_allocation_list), {
+              line: firstAlloc.line,
+              item: firstAlloc.item,
+              quantity: -remainingToDeduct,
+              shipment: shipmentId
             })
           );
         }
-        remainingQty -= assignQty;
       }
       return Promise.all(patchPromises);
     });
@@ -841,14 +894,6 @@ export function ShipmentDeliveryBreakdown({
                     total = cases * pkg;
                   }
 
-                  if (total > group.quantity) {
-                    total = group.quantity;
-                    setAssigningCasesBottles((prev) => ({
-                      ...prev,
-                      [group.groupKey]: formatCasesBottles(total, pkg)
-                    }));
-                  }
-
                   setAssigningQuantities((prev) => ({
                     ...prev,
                     [group.groupKey]: total
@@ -857,9 +902,6 @@ export function ShipmentDeliveryBreakdown({
 
                 const handleQuantityChange = (val: number | string) => {
                   let qtyVal = Number(val || 0);
-                  if (qtyVal > group.quantity) {
-                    qtyVal = group.quantity;
-                  }
                   setAssigningQuantities((prev) => ({
                     ...prev,
                     [group.groupKey]: qtyVal
@@ -915,7 +957,6 @@ export function ShipmentDeliveryBreakdown({
                             value={currentQty}
                             onChange={handleQuantityChange}
                             min={0}
-                            max={group.quantity}
                             step={1}
                           />
                           {quickAssignShop ? (
